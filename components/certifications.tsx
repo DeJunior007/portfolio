@@ -2,7 +2,7 @@
 
 import { useLanguage } from "@/components/language-provider";
 import { motion } from "framer-motion";
-import { ExternalLink, FileText, Clock } from "lucide-react";
+import { ExternalLink, FileText } from "lucide-react";
 
 const easing = [0.16, 1, 0.3, 1];
 
@@ -27,7 +27,7 @@ export function Certifications() {
         {ptBR ? "Certificações" : "Certifications"}
       </motion.h3>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+      <div className="mx-auto max-w-xl">
         <motion.div
           variants={fadeUp(0.05)}
           initial="hidden"
@@ -70,37 +70,6 @@ export function Certifications() {
               </div>
               <p className="text-[10px] text-muted-foreground/80 break-all">
                 {ptBR ? "Código de validação" : "Validation number"}: a7e605c83d61425a817f7fc0b32a98f2
-              </p>
-            </div>
-          </div>
-        </motion.div>
-
-        <motion.div
-          variants={fadeUp(0.12)}
-          initial="hidden"
-          whileInView="show"
-          viewport={{ once: true }}
-        >
-          <div className="h-full flex flex-col sm:flex-row items-center gap-5 rounded-2xl border border-dashed border-white/15 bg-white/[0.02] p-6">
-            <div className="relative flex h-28 w-28 shrink-0 items-center justify-center">
-              <svg viewBox="0 0 100 100" className="h-full w-full text-white/15" aria-hidden="true">
-                <polygon
-                  points="50,4 92,27 92,73 50,96 8,73 8,27"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="3"
-                  strokeDasharray="6 5"
-                />
-              </svg>
-              <Clock className="absolute h-8 w-8 text-muted-foreground" />
-            </div>
-            <div className="min-w-0 space-y-2 text-center sm:text-left">
-              <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-primary">
-                {ptBR ? "Em breve" : "Coming soon"}
-              </span>
-              <h4 className="font-bold leading-tight">AWS Certified Cloud Practitioner</h4>
-              <p className="text-xs text-muted-foreground">
-                CLF-C02 · {ptBR ? "Prova prevista para o fim de outubro de 2026" : "Exam scheduled for late October 2026"}
               </p>
             </div>
           </div>
