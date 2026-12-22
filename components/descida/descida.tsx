@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Monitor } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   ATOS,
@@ -395,7 +396,13 @@ export function Descida() {
         </>
       ) : null}
 
-      <header className="fixed inset-x-0 top-0 z-30 flex items-center justify-between px-5 py-4 md:px-[4vw]">
+      <header
+        className={cn(
+          "fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-3 px-5 py-4 md:px-[4vw]",
+          // na versão leve o texto rola por baixo: sem fundo, um fica em cima do outro
+          modo === "leve" && "border-b-[3px] border-[color:var(--cor-ato)] bg-[color:var(--pixel-tinta)] py-3",
+        )}
+      >
         <Button
           type="button"
           variant="pixel"
