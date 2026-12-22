@@ -234,6 +234,19 @@ export const PARADAS: Parada[] = [
     },
   },
   {
+    id: "magi",
+    ato: 3,
+    tipo: "cartao",
+    titulo: { "pt-BR": "Magi", "en-US": "Magi" },
+    texto: {
+      "pt-BR":
+        "Assistente pessoal em duas partes. A Condessa é a cara e a voz, num HUD em pixel art. A Ayanami é o cérebro, na VPS: agente em LangGraph, memória com busca por similaridade (pgvector) e app Android em Kotlin.",
+      "en-US":
+        "Personal assistant in two parts. Condessa is the face and the voice, in a pixel-art HUD. Ayanami is the brain, on a VPS: a LangGraph agent, memory with similarity search (pgvector) and an Android app in Kotlin.",
+    },
+    tags: ["Python", "LangGraph", "pgvector", "Kotlin / Jetpack Compose"],
+  },
+  {
     id: "shapei",
     ato: 3,
     tipo: "cartao",
@@ -264,19 +277,6 @@ export const PARADAS: Parada[] = [
     tags: ["Fastify", "FastAPI", "OCR (Tesseract, OpenCV)", "Telegram Bot"],
   },
   {
-    id: "reelforge",
-    ato: 3,
-    tipo: "cartao",
-    titulo: { "pt-BR": "ReelForge", "en-US": "ReelForge" },
-    texto: {
-      "pt-BR":
-        "Robô que gera vídeos curtos sem humano no meio: a IA inventa os temas, um revisor filtra, a IA escreve o roteiro e o robô gera o vídeo controlando um Chrome logado. O resultado é entregue ao MultiVideos pela API.",
-      "en-US":
-        "A bot that produces short videos with no human in the loop: AI comes up with themes, a reviewer filters them, AI writes the script and the bot generates the video by driving a logged-in Chrome. The result is delivered to MultiVideos through its API.",
-    },
-    tags: ["Python", "RPA (CDP)", "OpenAI", "Leonardo AI"],
-  },
-  {
     id: "tensura",
     ato: 3,
     tipo: "cartao",
@@ -288,19 +288,6 @@ export const PARADAS: Parada[] = [
         "A Minecraft server with its own modpack, from the pack to the site: nearly 200 mods versioned with packwiz and released by script, a Dockerized server with backups, and a site with live status and a wiki of the mods (items, recipes and tutorials).",
     },
     tags: ["Next.js", "Supabase", "Docker", "packwiz"],
-  },
-  {
-    id: "magi",
-    ato: 3,
-    tipo: "cartao",
-    titulo: { "pt-BR": "Magi", "en-US": "Magi" },
-    texto: {
-      "pt-BR":
-        "Assistente pessoal em duas partes. A Condessa é a cara e a voz, num HUD em pixel art. A Ayanami é o cérebro, na VPS: agente em LangGraph, memória com busca por similaridade (pgvector) e app Android em Kotlin.",
-      "en-US":
-        "Personal assistant in two parts. Condessa is the face and the voice, in a pixel-art HUD. Ayanami is the brain, on a VPS: a LangGraph agent, memory with similarity search (pgvector) and an Android app in Kotlin.",
-    },
-    tags: ["Python", "LangGraph", "pgvector", "Kotlin / Jetpack Compose"],
   },
   {
     id: "ledger",
@@ -318,6 +305,19 @@ export const PARADAS: Parada[] = [
       href: "https://github.com/DeJunior007/ledger-distribuido",
       rotulo: { "pt-BR": "Ver no GitHub", "en-US": "View on GitHub" },
     },
+  },
+  {
+    id: "reelforge",
+    ato: 3,
+    tipo: "cartao",
+    titulo: { "pt-BR": "ReelForge", "en-US": "ReelForge" },
+    texto: {
+      "pt-BR":
+        "Robô que gera vídeos curtos sem humano no meio: a IA inventa os temas, um revisor filtra, a IA escreve o roteiro e o robô gera o vídeo controlando um Chrome logado. O resultado é entregue ao MultiVideos pela API.",
+      "en-US":
+        "A bot that produces short videos with no human in the loop: AI comes up with themes, a reviewer filters them, AI writes the script and the bot generates the video by driving a logged-in Chrome. The result is delivered to MultiVideos through its API.",
+    },
+    tags: ["Python", "RPA (CDP)", "OpenAI", "Leonardo AI"],
   },
   {
     id: "maquina",

@@ -120,6 +120,20 @@ describe("conteúdo da descida: regras de fato", () => {
   });
 });
 
+describe("conteúdo da descida: ordem dos produtos", () => {
+  it("a Magi abre a lista e o ReelForge fecha", () => {
+    expect(PARADAS.filter((p) => p.ato === 3).map((p) => p.id)).toEqual([
+      "produtos",
+      "magi",
+      "shapei",
+      "learn",
+      "tensura",
+      "ledger",
+      "reelforge",
+    ]);
+  });
+});
+
 describe("conteúdo da descida: nome próprio com maiúscula", () => {
   const TITULOS: [string, string][] = [
     ["shapei", "Shapei"],
