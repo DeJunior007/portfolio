@@ -144,3 +144,27 @@ html {
     display: none;
   }
 }
+
+/* Experiência "A descida": tokens da interface em pixel. As cores do ato vêm de content/descida.ts. */
+.descida {
+  --cor-ato: #b794ff;
+  --fundo-ato: #0a0716;
+  --pixel-borda: 2px;
+  --pixel-sombra: 4px 4px 0;
+  /* Cores fixas da interface, as mesmas em todo ato. */
+  --pixel-fundo: #0c0916; /* fundo das caixas */
+  --pixel-fundo-rotulo: #07050dcc; /* fundo dos rótulos por cima do 3D */
+  --pixel-tinta: #000; /* texto e sombra dura sobre cor cheia */
+  --pixel-brilho: #ffffffcc; /* luz da plataforma da Condessa */
+  --pixel-rosa: #ff7ac8; /* a cor da Condessa (sombra do balão) */
+  --pixel-texto: #cbd5e1; /* texto de apoio sobre o fundo escuro */
+  --pixel-texto-fraco: #94a3b8; /* aviso discreto */
+}
+
+/* Caixa em pixel: borda na cor do ato, fundo escuro e sombra dura, sem raio de canto. */
+.descida .pixel-caixa {
+  border: var(--pixel-borda) solid var(--cor-ato);
+  border-radius: 0;
+  background: var(--pixel-fundo);
+  box-shadow: var(--pixel-sombra) var(--cor-ato);
+}

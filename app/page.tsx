@@ -1,21 +1,14 @@
-import { Header } from '@/components/header';
-import { Hero } from '@/components/hero';
-import { About } from '@/components/about';
-import { Skills } from '@/components/skills';
-import { Projects } from '@/components/projects';
-import { Contact } from '@/components/contact';
-import { Footer } from '@/components/footer';
+import { DotGothic16 } from "next/font/google";
+import { Descida } from "@/components/descida/descida";
 
+// A mesma fonte pixel do HUD do Magi.
+const fontePixel = DotGothic16({ weight: "400", subsets: ["latin"], variable: "--fonte-pixel" });
+
+// A experiência é a home. Título e descrição ficam em app/layout.tsx.
 export default function Home() {
   return (
-    <main className="min-h-screen bg-background">
-      <Header />
-      <Hero />
-      <About />
-      <Skills />
-      <Projects />
-      <Contact />
-      <Footer />
-    </main>
+    <div className={fontePixel.variable}>
+      <Descida />
+    </div>
   );
 }

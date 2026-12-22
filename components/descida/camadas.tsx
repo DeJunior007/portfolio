@@ -6,7 +6,7 @@
 // Tudo desenhado na mesma grade de pixels do 3D e movido por um relógio só (transicao.ts).
 import { MutableRefObject, RefObject, useEffect, useRef } from "react";
 import { ATOS, Idioma } from "@/content/descida";
-import { Camadas as CamadasDoAto, pintarCenarios } from "./cenario";
+import { Camadas as CamadasDoAto, fonteDaCamada, NOMES_DAS_CAMADAS, pintarCenarios, pintarImagem } from "./cenario";
 import { acaso, RefEstado } from "./mapa";
 import { instante, MARCO } from "./transicao";
 
@@ -60,6 +60,10 @@ export function Camadas({
     let W = 0;
     let H = 0;
     let cenarios: Record<number, CamadasDoAto> = {};
+    // arte pintada de verdade (arte.ts): o que já carregou e o que já foi pedido, por URL
+    const imagens = new Map<string, HTMLImageElement>();
+    const pedidas = new Set<string>();
+    let vivo = true;
     const partes: Particula[] = [];
     const ondas: Array<{ x: number; y: number; nasce: number; cor: string; tam?: number }> = [];
     let selecaoVista = "";
@@ -88,7 +92,39 @@ export function Camadas({
         tela.style.width = `${W * pixel}px`;
         tela.style.height = `${H * pixel}px`;
       }
-      cenarios = pintarCenarios(W + MARGEM * 2, H + MARGEM * 2);
+      const carregada = (ato: number, nome: (typeof NOMES_DAS_CAMADAS)[number]) => {
+        const fonte = fonteDaCamada(ato, nome);
+        return fonte.tipo === "imagem" ? imagens.get(fonte.url) : undefined;
+      };
+      cenarios = pintarCenarios(W + MARGEM * 2, H + MARGEM * 2, (ato) =>
+        NOMES_DAS_CAMADAS.every((nome) => carregada(ato, nome))
+      );
+      // camada com arte: a imagem cobre a tela inteira (com a sobra da paralaxe); enquanto ela
+      // não chega, e se falhar, fica a versão em código que acabou de ser pintada
+      for (const [ato, camadas] of Object.entries(cenarios)) {
+        const n = Number(ato);
+        for (const nome of NOMES_DAS_CAMADAS) {
+          const fonte = fonteDaCamada(n, nome);
+          if (fonte.tipo !== "imagem") continue;
+          const pronta = imagens.get(fonte.url);
+          if (pronta) {
+            pintarImagem(camadas[nome], pronta);
+            continue;
+          }
+          if (pedidas.has(fonte.url)) continue;
+          pedidas.add(fonte.url);
+          const imagem = new Image();
+          imagem.onload = () => {
+            if (!vivo || !imagem.naturalWidth || !imagem.naturalHeight) return;
+            imagens.set(fonte.url, imagem);
+            // a janela pode ter mudado de tamanho no caminho: pinta na tela que vale agora
+            const tela = cenarios[n]?.[nome];
+            if (tela) pintarImagem(tela, imagem);
+          };
+          imagem.onerror = () => {}; // falhou: segue a versão em código, sem barulho
+          imagem.src = fonte.url;
+        }
+      }
       for (const [nome, alvo] of [
         ["fundo", fundo.current],
         ["meio", meio.current],
@@ -474,6 +510,7 @@ export function Camadas({
     window.addEventListener("mousemove", aoMover);
     pedido = requestAnimationFrame(quadro);
     return () => {
+      vivo = false;
       cancelAnimationFrame(pedido);
       window.removeEventListener("resize", montar);
       window.removeEventListener("mousemove", aoMover);

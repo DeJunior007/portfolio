@@ -18,6 +18,9 @@ const buttonVariants = cva(
           'bg-secondary text-secondary-foreground hover:bg-secondary/80',
         ghost: 'hover:bg-primary/10 hover:text-primary',
         link: 'text-primary underline-offset-4 hover:underline',
+        // Pele em pixel da experiência "A descida"; os tokens vivem no escopo .descida de app/globals.css.
+        pixel:
+          'rounded-none border-[length:var(--pixel-borda)] border-[color:var(--cor-ato)] bg-[color:var(--pixel-fundo)] text-base font-normal text-white transition-none [font-family:var(--fonte-pixel),ui-monospace,monospace] hover:translate-y-0 hover:bg-white/15',
       },
       size: {
         default: 'h-10 px-4 py-2',
@@ -26,6 +29,10 @@ const buttonVariants = cva(
         icon: 'h-10 w-10',
       },
     },
+    // O botão pixel sem tamanho pedido é baixo e justo, como uma etiqueta.
+    compoundVariants: [
+      { variant: 'pixel', size: 'default', class: 'h-auto px-2.5 py-0.5' },
+    ],
     defaultVariants: {
       variant: 'default',
       size: 'default',

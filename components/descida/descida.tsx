@@ -1,31 +1,40 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { CSSProperties, RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Github, Linkedin, Mail, MessageCircle } from "lucide-react";
+import { Monitor } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   ATOS,
   AnimacaoCondessa,
-  Ato,
   Idioma,
   PARADAS_DO_ATO,
   PESSOA,
-  Parada,
   ROTULO_CURTO,
 } from "@/content/descida";
-import folha from "./condessa-folha.json";
+import { useAbertura } from "./abertura";
+import { BalaoDeFala } from "./balao";
 import { Camadas } from "./camadas";
+import { TelaDeCarregamento } from "./carregando";
+import { Cartao, PIXEL } from "./cartao";
+import { Condessa } from "./condessa";
+import { SecaoLeve } from "./leve";
+import { CamadaDeTelas } from "./telas-camada";
 import { estadoInicial, ORBITAS, ROTULOS } from "./mapa";
 import { DURACAO, dispararTroca, instante, MARCO } from "./transicao";
 
 const Cena = dynamic(() => import("./cena"), { ssr: false });
 
-const PIXEL: CSSProperties = { fontFamily: "var(--fonte-pixel), ui-monospace, monospace" };
 const TEMPO_GERAL = 3600;
 const TEMPO_ITEM = 7500;
 const PROFUNDIDADE_TOTAL = 122;
+
+// A pele em pixel de uma aba de item: borda e texto na cor do ato; a escolhida inverte.
+const CLASSE_DA_ABA =
+  "relative overflow-hidden rounded-none border-[length:var(--pixel-borda)] border-[color:var(--cor-ato)] bg-[color:var(--pixel-fundo)] px-2 py-0.5 text-base font-normal text-[color:var(--cor-ato)] transition-none data-[state=active]:bg-[color:var(--cor-ato)] data-[state=active]:text-[color:var(--pixel-tinta)] data-[state=active]:shadow-none";
 
 const temWebGL = () => {
   try {
@@ -35,196 +44,6 @@ const temWebGL = () => {
     return false;
   }
 };
-
-function Cartao({ parada, ato, idioma }: { parada: Parada; ato: Ato; idioma: Idioma }) {
-  if (parada.tipo === "capa") {
-    return (
-      <div className="max-w-xl">
-        <p className="text-base uppercase tracking-[0.2em]" style={{ ...PIXEL, color: ato.cor }}>
-          {PESSOA.papel[idioma]}
-        </p>
-        <h1
-          className="mt-4 text-[48px] leading-[1.05] text-white md:text-[64px]"
-          style={{ ...PIXEL, textShadow: `4px 4px 0 ${ato.cor}88` }}
-        >
-          {parada.titulo[idioma]}
-        </h1>
-        <p className="mt-6 max-w-md text-lg text-slate-300">{parada.texto[idioma]}</p>
-      </div>
-    );
-  }
-  return (
-    <article
-      className="w-full max-w-[460px] border-[3px] bg-[#0c0916] p-6"
-      style={{ borderColor: ato.cor, boxShadow: `6px 6px 0 0 ${ato.cor}55` }}
-    >
-      <p className="text-base uppercase tracking-[0.12em]" style={{ ...PIXEL, color: ato.cor }}>
-        {idioma === "pt-BR" ? "Ato" : "Act"} {ato.id} · {ato.rotulo[idioma]}
-      </p>
-      <h2 className="mt-2 text-[32px] leading-tight text-white" style={PIXEL}>
-        {parada.titulo[idioma]}
-      </h2>
-      {parada.periodo ? (
-        <p className="mt-1 text-base text-slate-400" style={PIXEL}>
-          {parada.periodo[idioma]}
-        </p>
-      ) : null}
-      <p className="mt-3 text-[15px] leading-relaxed text-slate-300">{parada.texto[idioma]}</p>
-      {parada.itens ? (
-        <ul className="mt-3 space-y-1.5 text-sm text-slate-300">
-          {parada.itens.map((item) => (
-            <li key={item["pt-BR"]} className="flex gap-2">
-              <span aria-hidden className="mt-[7px] h-[6px] w-[6px] shrink-0" style={{ background: ato.cor }} />
-              {item[idioma]}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {parada.destaque ? (
-        <p
-          className="mt-4 border-l-[6px] px-3 py-2 text-sm font-semibold"
-          style={{ borderColor: ato.cor, color: ato.cor, background: `${ato.cor}14` }}
-        >
-          {parada.destaque[idioma]}
-        </p>
-      ) : null}
-      {parada.tags ? (
-        <ul className="mt-4 flex flex-wrap gap-1.5">
-          {parada.tags.map((tag) => (
-            <li key={tag} className="border border-white/20 bg-white/5 px-2 py-0.5 text-xs text-slate-300">
-              {tag}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {parada.link ? (
-        <a
-          href={parada.link.href}
-          target="_blank"
-          rel="noreferrer"
-          className="mt-4 inline-flex items-center gap-2 text-base underline-offset-4 hover:underline"
-          style={{ ...PIXEL, color: ato.cor }}
-        >
-          <Github className="h-4 w-4" aria-hidden />
-          {parada.link.rotulo[idioma]}
-        </a>
-      ) : null}
-      {parada.tipo === "fim" ? (
-        <div className="mt-5 grid grid-cols-2 gap-3">
-          {[
-            { href: `mailto:${PESSOA.email}`, rotulo: "E-mail", icone: Mail },
-            { href: PESSOA.whatsapp, rotulo: "WhatsApp", icone: MessageCircle },
-            { href: PESSOA.linkedin, rotulo: "LinkedIn", icone: Linkedin },
-            { href: PESSOA.github, rotulo: "GitHub", icone: Github },
-          ].map(({ href, rotulo, icone: Icone }) => (
-            <a
-              key={rotulo}
-              href={href}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center justify-center gap-2 border-2 border-white/30 bg-white/5 px-3 py-2.5 text-base text-white hover:bg-white/15"
-              style={PIXEL}
-            >
-              <Icone className="h-4 w-4" aria-hidden />
-              {rotulo}
-            </a>
-          ))}
-        </div>
-      ) : null}
-    </article>
-  );
-}
-
-// A Condessa como camada do navegador: o sprite fica nítido, em pixels inteiros,
-// por cima do 3D. Ao descer, ela atrasa um pouco e depois assenta.
-function Condessa({
-  gesto,
-  escala,
-  cor,
-  parada,
-  corpo,
-}: {
-  gesto: { tag: AnimacaoCondessa; n: number };
-  escala: number;
-  cor: string;
-  parada: boolean;
-  corpo: RefObject<HTMLDivElement>;
-}) {
-  const sprite = useRef<HTMLDivElement>(null);
-  const tag = useRef<AnimacaoCondessa>(gesto.tag);
-  const quadro = useRef(0);
-
-  useEffect(() => {
-    tag.current = gesto.tag;
-    quadro.current = 0;
-  }, [gesto]);
-
-  useEffect(() => {
-    if (parada) return;
-    const tags = folha.tags as Record<string, { de: number; ate: number; ms: number[] }>;
-    let pedido = 0;
-    let antes = performance.now();
-    let resto = 0;
-    let ultimoY = window.scrollY;
-    let y = 0;
-    const passo = (agora: number) => {
-      const dt = Math.min(100, agora - antes);
-      antes = agora;
-      resto += dt;
-      let atual = tags[tag.current];
-      while (resto >= atual.ms[quadro.current]) {
-        resto -= atual.ms[quadro.current];
-        quadro.current += 1;
-        if (quadro.current >= atual.ms.length) {
-          quadro.current = 0;
-          if (tag.current !== "idle") tag.current = "idle";
-          atual = tags[tag.current];
-        }
-      }
-      const n = atual.de + quadro.current;
-      if (sprite.current) {
-        const x = (n % folha.colunas) * folha.w * escala;
-        const yy = Math.floor(n / folha.colunas) * folha.h * escala;
-        sprite.current.style.backgroundPosition = `-${x}px -${yy}px`;
-      }
-      const velocidade = window.scrollY - ultimoY;
-      ultimoY = window.scrollY;
-      const alvo = Math.max(-110, Math.min(40, -velocidade * 1.6));
-      y += (alvo - y) * Math.min(1, dt / 180);
-      const flutua = Math.round(Math.sin(agora / 620) * 2) * escala;
-      if (corpo.current) corpo.current.style.transform = `translate3d(0, ${Math.round(y) + flutua}px, 0)`;
-      pedido = requestAnimationFrame(passo);
-    };
-    pedido = requestAnimationFrame(passo);
-    return () => cancelAnimationFrame(pedido);
-  }, [escala, parada, corpo]);
-
-  return (
-    <div ref={corpo} className="relative" style={{ width: folha.w * escala }}>
-      <div
-        ref={sprite}
-        aria-hidden
-        style={{
-          width: folha.w * escala,
-          height: folha.h * escala,
-          backgroundImage: "url(/descida/condessa.png)",
-          backgroundSize: `${folha.colunas * folha.w * escala}px auto`,
-          backgroundPosition: "0 0",
-          imageRendering: "pixelated",
-        }}
-      />
-      {/* plataforma em pixel */}
-      <div aria-hidden className="mx-auto -mt-2" style={{ width: 96 * escala }}>
-        <div style={{ height: 4 * escala, background: cor }} />
-        <div style={{ height: 4 * escala, margin: `0 ${4 * escala}px`, background: `${cor}88` }} />
-        <div
-          className="descida-pisca"
-          style={{ height: 4 * escala, margin: `0 ${28 * escala}px`, background: "#ffffffcc" }}
-        />
-      </div>
-    </div>
-  );
-}
 
 export function Descida() {
   const { language, setLanguage } = useLanguage();
@@ -245,6 +64,13 @@ export function Descida() {
   // quando o ato novo já apareceu inteiro. "livre" também liga o aviso de que pode rolar.
   const [livre, setLivre] = useState(true);
   const travado = useRef(false);
+  // data-travado na raiz mostra a trava para os testes. O ref não redesenha a tela,
+  // então o atributo é escrito direto no DOM toda vez que a trava muda.
+  const raiz = useRef<HTMLElement>(null);
+  const marcarTrava = useCallback((valor: boolean) => {
+    travado.current = valor;
+    raiz.current?.setAttribute("data-travado", String(valor));
+  }, []);
   const atoNoMomento = useRef(0);
   // null = servidor e primeira pintura: todo o conteúdo em HTML, sem 3D.
   const [modo, setModo] = useState<"3d" | "leve" | null>(null);
@@ -275,6 +101,17 @@ export function Descida() {
     return () => document.removeEventListener("visibilitychange", aoVoltar);
   }, []);
   const [tela, setTela] = useState({ pixel: 3, escala: 1 });
+  // estreito = a versão leve entrou por causa da largura (celular): mostra o aviso do computador.
+  const [estreito, setEstreito] = useState(false);
+  // A tela de carregamento espera a fonte pixel, o sprite da Condessa, um tempo mínimo (para não piscar)
+  // e, no 3D, a cena desenhada; passou do teto, abre de qualquer jeito. A espera mora no useAbertura.
+  const { pronto, progresso, aoFicarPronta } = useAbertura({ modo, raiz });
+  const prontoAgora = useRef(false);
+  prontoAgora.current = pronto;
+  // A Condessa acena quando a tela abre, não escondida atrás do carregamento.
+  useEffect(() => {
+    if (pronto) setGesto((g) => ({ tag: "acenar", n: g.n + 1 }));
+  }, [pronto]);
 
   estado.current.selecao = indices.map((n, i) => PARADAS_DO_ATO[i][n].id);
   idiomaAtual.current = idioma;
@@ -285,6 +122,7 @@ export function Descida() {
       const reduzido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const estreito = window.innerWidth < 900;
       setModo(reduzido || estreito || semVideo.current || !temWebGL() ? "leve" : "3d");
+      setEstreito(estreito);
       setTela({ pixel: window.innerWidth > 1700 ? 4 : 3, escala: window.innerHeight >= 1150 ? 2 : 1 });
     };
     decidir();
@@ -347,11 +185,11 @@ export function Descida() {
       return;
     }
     if (!dispararTroca(estado.current, atoAtual, agora)) {
-      travado.current = false;
+      marcarTrava(false);
       setLivre(true);
       return;
     }
-    travado.current = true;
+    marcarTrava(true);
     setLivre(false);
     setChegou(false);
     setGesto((g) => ({ tag: "acenar", n: g.n + 1 }));
@@ -360,7 +198,7 @@ export function Descida() {
       setGesto((g) => ({ tag: "pulinho", n: g.n + 1 }));
     }, DURACAO * MARCO.chegada);
     const solta = window.setTimeout(() => {
-      travado.current = false;
+      marcarTrava(false);
       setLivre(true);
     }, DURACAO + 250);
     return () => {
@@ -373,26 +211,26 @@ export function Descida() {
   // A trava nunca pode ficar presa: se a troca não começar, ou os temporizadores dela se perderem,
   // ela se solta sozinha depois do tempo de uma troca.
   const travar = useCallback(() => {
-    travado.current = true;
+    marcarTrava(true);
     window.setTimeout(() => {
       if (!travado.current || instante(estado.current, performance.now()).ativa) return;
-      travado.current = false;
+      marcarTrava(false);
       setLivre(true);
       setChegou(true);
     }, DURACAO + 700);
-  }, []);
+  }, [marcarTrava]);
 
   // No modo 3D cada gesto de scroll para num ato (uma tela por ato).
   useEffect(() => {
     if (modo !== "3d") return;
-    const raiz = document.documentElement;
-    const antes = { tipo: raiz.style.scrollSnapType, folga: raiz.style.scrollPaddingTop };
-    raiz.style.scrollSnapType = "y mandatory";
-    raiz.style.scrollPaddingTop = "0px";
+    const pagina = document.documentElement;
+    const antes = { tipo: pagina.style.scrollSnapType, folga: pagina.style.scrollPaddingTop };
+    pagina.style.scrollSnapType = "y mandatory";
+    pagina.style.scrollPaddingTop = "0px";
 
     // Roda, teclado e toque não rolam a página: pedem o ato vizinho, se não estiver travado.
     const passo = (dir: number) => {
-      if (travado.current) return;
+      if (travado.current || !prontoAgora.current) return;
       const alvo = Math.min(ATOS.length - 1, Math.max(0, atoNoMomento.current + dir));
       if (alvo === atoNoMomento.current) return;
       travar();
@@ -430,8 +268,8 @@ export function Descida() {
     window.addEventListener("touchstart", aoTocar, { passive: true });
     window.addEventListener("touchmove", aoArrastar, { passive: false });
     return () => {
-      raiz.style.scrollSnapType = antes.tipo;
-      raiz.style.scrollPaddingTop = antes.folga;
+      pagina.style.scrollSnapType = antes.tipo;
+      pagina.style.scrollPaddingTop = antes.folga;
       window.removeEventListener("wheel", aoGirar);
       window.removeEventListener("keydown", aoTeclar);
       window.removeEventListener("touchstart", aoTocar);
@@ -471,9 +309,19 @@ export function Descida() {
 
   return (
     <main
-      className="relative min-h-screen text-slate-100"
-      style={{ background: em3d ? "transparent" : `linear-gradient(180deg, #0a0716, ${ato.fundo})` }}
+      ref={raiz}
+      className="descida relative min-h-screen text-slate-100"
+      style={
+        {
+          "--cor-ato": ato.cor,
+          "--fundo-ato": ato.fundo,
+          background: em3d ? "transparent" : `linear-gradient(180deg, ${ATOS[0].fundo}, var(--fundo-ato))`,
+        } as CSSProperties
+      }
       data-modo={modo ?? "carregando"}
+      data-ato-atual={atoAtual}
+      data-travado="false"
+      data-pronto={pronto}
     >
       <style>{`
         @keyframes descida-barra { from { width: 0 } to { width: 100% } }
@@ -481,11 +329,13 @@ export function Descida() {
         .descida-pisca { animation: descida-pisca 1s steps(1) infinite; }
       `}</style>
 
+      <TelaDeCarregamento pronto={pronto} progresso={progresso} idioma={idioma} />
+
       {em3d ? (
         <>
           <Camadas estado={estado} pixel={tela.pixel} condessa={condessa} idioma={idiomaAtual} />
           <div className="fixed inset-0 z-[3]" aria-hidden>
-            <Cena key={vida3d} estado={estado} rotulos={rotulos} pixel={tela.pixel} aoPerderContexto={aoPerderContexto} />
+            <Cena key={vida3d} estado={estado} rotulos={rotulos} pixel={tela.pixel} aoPerderContexto={aoPerderContexto} aoFicarPronta={aoFicarPronta} />
           </div>
           {/* varredura na grade dos pixels do 3D */}
           <div
@@ -508,7 +358,7 @@ export function Descida() {
                   ...PIXEL,
                   color: r.cor,
                   opacity: 0,
-                  background: "#07050dcc",
+                  background: "var(--pixel-fundo-rotulo)",
                   boxShadow: `0 0 0 2px ${r.cor}`,
                   transition: "opacity 0.25s steps(4)",
                 }}
@@ -534,39 +384,48 @@ export function Descida() {
                   rotulos.current[o.id] = el;
                 }}
                 className="absolute left-0 top-0 whitespace-nowrap px-1.5 text-base text-black"
-                style={{ ...PIXEL, opacity: 0, background: "#8fb4ff", boxShadow: "3px 3px 0 0 #000" }}
+                style={{ ...PIXEL, opacity: 0, background: ATOS[1].cor, boxShadow: "3px 3px 0 0 var(--pixel-tinta)" }}
               >
                 {o.texto}
               </span>
             ))}
           </div>
+          {/* a tela de verdade do projeto escolhido, posicionada pela cena */}
+          <CamadaDeTelas estado={estado} idioma={idioma} />
         </>
       ) : null}
 
       <header className="fixed inset-x-0 top-0 z-30 flex items-center justify-between px-5 py-4 md:px-[4vw]">
-        <button type="button" onClick={() => irParaAto(0)} className="text-base text-white" style={PIXEL}>
+        <Button
+          type="button"
+          variant="pixel"
+          onClick={() => irParaAto(0)}
+          className="border-0 bg-transparent p-0 hover:bg-transparent"
+        >
           {PESSOA.nome}
-        </button>
+        </Button>
         <div className="flex items-center gap-3 text-base" style={PIXEL}>
           <span className="hidden text-slate-400 md:inline">
             {idioma === "pt-BR" ? "PROF." : "DEPTH"} <span ref={profundidade}>000</span> m
           </span>
-          <button
+          <Button
             type="button"
+            variant="pixel"
             onClick={() => setLanguage(idioma === "pt-BR" ? "en-US" : "pt-BR")}
             aria-label={idioma === "pt-BR" ? "Switch to English" : "Mudar para português"}
-            className="border-2 border-white/40 bg-black/50 px-2.5 py-0.5 text-white hover:bg-white/15"
+            className="border-white/40 bg-black/50"
           >
             {idioma === "pt-BR" ? "EN" : "PT"}
-          </button>
-          <button
+          </Button>
+          {/* o atalho é a única ação cheia: fundo na cor do ato, tinta preta e sombra dura */}
+          <Button
             type="button"
+            variant="pixel"
             onClick={() => irParaAto(ATOS.length - 1)}
-            className="border-2 border-black px-2.5 py-0.5 text-black"
-            style={{ background: ato.cor, boxShadow: "3px 3px 0 0 #000" }}
+            className="whitespace-normal border-[color:var(--pixel-tinta)] bg-[color:var(--cor-ato)] text-[color:var(--pixel-tinta)] shadow-[3px_3px_0_0_var(--pixel-tinta)] hover:bg-[color:var(--cor-ato)]"
           >
             {idioma === "pt-BR" ? "Pular para o contato" : "Skip to contact"}
-          </button>
+          </Button>
         </div>
       </header>
 
@@ -577,52 +436,44 @@ export function Descida() {
         {ATOS.map((a) => {
           const ativo = a.id === ato.id;
           return (
-            <button
+            <Button
               key={a.id}
               type="button"
+              variant="pixel"
               onClick={() => irParaAto(a.id)}
               aria-label={`${idioma === "pt-BR" ? "Ir para o ato" : "Go to act"} ${a.id}: ${a.rotulo[idioma]}`}
               aria-current={ativo ? "step" : undefined}
-              className="group flex items-center gap-2"
+              className="group justify-start gap-2 border-0 bg-transparent p-0 hover:bg-transparent"
             >
               <span
                 className="block h-3 w-3 border-2"
                 style={{ borderColor: a.cor, background: ativo ? a.cor : "transparent" }}
               />
               <span
-                className="bg-[#0c0916] px-1 text-base opacity-0 group-hover:opacity-100"
-                style={{ ...PIXEL, color: a.cor }}
+                className="bg-[color:var(--pixel-fundo)] px-1 opacity-0 group-hover:opacity-100"
+                style={{ color: a.cor }}
               >
                 {a.rotulo[idioma]}
               </span>
-            </button>
+            </Button>
           );
         })}
       </nav>
 
-      {/* A Condessa e a fala dela */}
-      <aside className="pointer-events-none fixed bottom-[2vh] right-[2.5vw] z-20 hidden flex-col items-end md:flex">
-        <motion.p
-          key={`${ato.id}-${idioma}-${chegou}`}
-          initial={{ opacity: 0, y: 8, scale: 0.9 }}
-          animate={chegou ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0 }}
-          transition={{ duration: 0.18, delay: chegou ? 0.35 : 0 }}
-          aria-live="polite"
-          className="relative mb-3 mr-10 w-64 border-[3px] border-white bg-[#0c0916] px-3 py-2 text-base leading-snug text-white"
-          style={{ ...PIXEL, boxShadow: "4px 4px 0 0 #ff7ac8" }}
-        >
-          <span className="block text-pink-300">Condessa</span>
-          {ato.fala[idioma]}
-          <span aria-hidden className="absolute -bottom-[11px] right-8 h-2 w-4 bg-white" />
-          <span aria-hidden className="absolute -bottom-[19px] right-8 h-2 w-2 bg-white" />
-        </motion.p>
-        <Condessa gesto={gesto} escala={tela.escala} cor={ato.cor} parada={!em3d} corpo={condessa} />
-      </aside>
+      {/* A Condessa e a fala dela: fixa no canto só no 3D. Na versão leve ela entra no fluxo de cada ato (leve.tsx). */}
+      {em3d ? (
+        <aside className="pointer-events-none fixed bottom-[2vh] right-[2.5vw] z-20 hidden flex-col items-end md:flex">
+          <BalaoDeFala key={`${ato.id}-${idioma}-${chegou}`} quem="Condessa" visivel={chegou} className="mb-3 mr-10">
+            {ato.fala[idioma]}
+          </BalaoDeFala>
+          <Condessa gesto={gesto} escala={tela.escala} cor={ato.cor} parada={false} corpo={condessa} />
+        </aside>
+      ) : null}
 
       {em3d && livre && chegou && atoAtual < ATOS.length - 1 ? (
         <p
-          className="pointer-events-none fixed bottom-[3vh] left-1/2 z-20 -translate-x-1/2 border-2 bg-[#0c0916] px-3 py-1 text-base"
-          style={{ ...PIXEL, color: ato.cor, borderColor: ato.cor }}
+          className="pointer-events-none fixed bottom-[3vh] left-1/2 z-20 -translate-x-1/2 border-[length:var(--pixel-borda)] border-[color:var(--cor-ato)] bg-[color:var(--pixel-fundo)] px-3 py-1 text-base text-[color:var(--cor-ato)]"
+          style={PIXEL}
         >
           <span className="descida-pisca" aria-hidden>
             ▼
@@ -644,7 +495,7 @@ export function Descida() {
               className={
                 em3d
                   ? "flex h-screen items-start px-5 pt-[30vh] md:pl-[8vw] md:pr-[50vw]"
-                  : "flex min-h-screen flex-col justify-center gap-6 px-5 py-20 md:pl-[8vw] md:pr-[30vw]"
+                  : "flex min-h-screen flex-col justify-center gap-6 px-5 pb-20 pt-28 md:pl-[8vw] md:pr-[30vw]"
               }
             >
               {em3d ? (
@@ -662,39 +513,43 @@ export function Descida() {
                   onMouseLeave={() => setPausado(false)}
                 >
                   {paradas.length > 1 ? (
-                    <div className="mb-3 flex max-w-[460px] flex-wrap gap-1.5" role="tablist">
-                      {paradas.map((p, n) => {
-                        const ativa = n === indices[i];
-                        return (
-                          <button
-                            key={p.id}
-                            type="button"
-                            role="tab"
-                            aria-selected={ativa}
-                            onClick={() => escolher(i, n)}
-                            className="relative overflow-hidden border-2 px-2 py-0.5 text-base"
-                            style={{
-                              ...PIXEL,
-                              borderColor: a.cor,
-                              background: ativa ? a.cor : "#0c0916",
-                              color: ativa ? "#000" : a.cor,
-                            }}
-                          >
-                            {(ROTULO_CURTO[p.id] ?? p.titulo)[idioma]}
-                            {ativa && i === atoAtual && !pausado ? (
-                              <span
-                                key={`${p.id}-${n}`}
-                                aria-hidden
-                                className="absolute bottom-0 left-0 h-[3px] bg-black/60"
-                                style={{
-                                  animation: `descida-barra ${n === 0 ? TEMPO_GERAL : TEMPO_ITEM}ms linear forwards`,
-                                }}
-                              />
-                            ) : null}
-                          </button>
-                        );
-                      })}
-                    </div>
+                    // Abas do Radix em modo controlado: seta para a esquerda e para a direita troca de
+                    // item (cima, baixo e espaço continuam com a troca de ato). Cada lista leva a cor
+                    // do próprio ato, porque todas as seções ficam montadas ao mesmo tempo.
+                    <Tabs
+                      value={escolhida.id}
+                      onValueChange={(id) => escolher(i, paradas.findIndex((p) => p.id === id))}
+                      style={{ "--cor-ato": a.cor } as CSSProperties}
+                    >
+                      <TabsList className="mb-3 flex h-auto max-w-[460px] flex-wrap items-stretch justify-start gap-1.5 rounded-none bg-transparent p-0">
+                        {paradas.map((p, n) => {
+                          const ativa = n === indices[i];
+                          return (
+                            <TabsTrigger
+                              key={p.id}
+                              value={p.id}
+                              // o cartão não é um TabsContent (ele anima a saída), então não há painel para apontar
+                              aria-controls={undefined}
+                              onClick={() => escolher(i, n)}
+                              className={CLASSE_DA_ABA}
+                              style={PIXEL}
+                            >
+                              {(ROTULO_CURTO[p.id] ?? p.titulo)[idioma]}
+                              {ativa && i === atoAtual && !pausado ? (
+                                <span
+                                  key={`${p.id}-${n}`}
+                                  aria-hidden
+                                  className="absolute bottom-0 left-0 h-[3px] bg-black/60"
+                                  style={{
+                                    animation: `descida-barra ${n === 0 ? TEMPO_GERAL : TEMPO_ITEM}ms linear forwards`,
+                                  }}
+                                />
+                              ) : null}
+                            </TabsTrigger>
+                          );
+                        })}
+                      </TabsList>
+                    </Tabs>
                   ) : null}
                   <AnimatePresence mode="wait" initial={false}>
                     <motion.div
@@ -709,8 +564,16 @@ export function Descida() {
                   </AnimatePresence>
                 </motion.div>
               ) : (
-                paradas.map((p) => <Cartao key={p.id} parada={p} ato={a} idioma={idioma} />)
+                <SecaoLeve ato={a} paradas={paradas} idioma={idioma} vivo={modo === "leve"} />
               )}
+              {a.id === 0 && modo === "leve" && estreito ? (
+                <p data-aviso-celular className="relative z-10 flex items-center gap-2 text-sm text-[color:var(--pixel-texto-fraco)]" style={PIXEL}>
+                  <Monitor className="h-4 w-4 shrink-0" aria-hidden />
+                  {idioma === "pt-BR"
+                    ? "Versão resumida para tela pequena. No computador a descida é animada em 3D."
+                    : "Simplified version for small screens. On a computer, the descent is animated in 3D."}
+                </p>
+              ) : null}
             </section>
           );
         })}

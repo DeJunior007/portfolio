@@ -157,6 +157,10 @@ export const PARADAS: Parada[] = [
       { "pt-BR": "Português nativo · Inglês avançado", "en-US": "Native Portuguese · Advanced English" },
     ],
     tags: ["TypeScript", "React", "Next.js", "Node.js", "PHP/Laravel", "Python", "RabbitMQ", "Redis", "Docker"],
+    link: {
+      href: "/certificates/aws-ai-practitioner.pdf",
+      rotulo: { "pt-BR": "Ver o certificado AWS", "en-US": "View the AWS certificate" },
+    },
   },
   {
     id: "clientes",

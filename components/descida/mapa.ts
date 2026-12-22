@@ -17,6 +17,8 @@ export interface Estado {
   trans: { de: number; para: number; inicio: number; dur: number }; // troca de ato em curso
   mouse: { x: number; y: number }; // -1 a 1
   foco: { x: number; y: number; ok: boolean }; // onde está, na tela, o objeto selecionado
+  // onde fica, em pixels da janela, a moldura com a tela do projeto escolhido (canto superior esquerdo)
+  tela: { id: string | null; x: number; y: number; w: number; h: number; ok: boolean };
 }
 export type RefEstado = MutableRefObject<Estado>;
 
@@ -26,7 +28,26 @@ export const estadoInicial = (): Estado => ({
   trans: { de: 0, para: 0, inicio: -1e9, dur: 1 },
   mouse: { x: 0, y: 0 },
   foco: { x: 0, y: 0, ok: false },
+  tela: { id: null, x: 0, y: 0, w: 0, h: 0, ok: false },
 });
+
+// Tamanho da moldura no mundo 3D (a parte da tela, sem a carcaça) e quanto ela sobe do centro do objeto.
+export const MEDIDA_DA_TELA = {
+  monitor: { larg: 4.98, alt: 2.8 },
+  celular: { larg: 1.94, alt: 4.2 },
+} as const;
+// Centro da moldura em relação ao objeto do projeto. O monitor sobe para a fala da Condessa não cobrir
+// a tela; o celular vai um pouco para a esquerda pelo mesmo motivo.
+export const DESVIO_DA_TELA = {
+  monitor: { x: 0, y: 1.05 },
+  celular: { x: -0.4, y: 0.35 },
+} as const;
+// Onde o objeto 3D do projeto se encosta, em relação ao centro da moldura: embaixo do monitor
+// (ao lado dele ficaria atrás do cartão) e ao lado do celular.
+export const OBJETO_NA_TELA = {
+  monitor: { x: -MEDIDA_DA_TELA.monitor.larg / 2 + 0.6, y: -MEDIDA_DA_TELA.monitor.alt / 2 - 0.8 },
+  celular: { x: -(MEDIDA_DA_TELA.celular.larg / 2 + 0.55), y: -MEDIDA_DA_TELA.celular.alt / 2 + 0.45 },
+} as const;
 
 // Paradas que não têm um objeto só: qual objeto serve de foco.
 export const FOCO_DE: Record<string, string> = { servicos: "ia", bastidor: "harness" };

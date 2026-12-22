@@ -5,10 +5,12 @@
 import { ReactNode, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { acaso, RefEstado, suave, V3 } from "./mapa";
+import { acaso, DESVIO_DA_TELA, OBJETO_NA_TELA, RefEstado, suave, V3 } from "./mapa";
+import { PecaDoAmbiente } from "./modelo";
+import { TELAS } from "./telas";
 
 // Luz em degraus (toon): com a tela em pixels grandes, o 3D lê como pixel art.
-const DEGRAUS = new THREE.DataTexture(new Uint8Array([60, 125, 190, 255]), 4, 1, THREE.RedFormat);
+export const DEGRAUS = new THREE.DataTexture(new Uint8Array([60, 125, 190, 255]), 4, 1, THREE.RedFormat);
 DEGRAUS.minFilter = THREE.NearestFilter;
 DEGRAUS.magFilter = THREE.NearestFilter;
 DEGRAUS.needsUpdate = true;
@@ -53,7 +55,20 @@ export function Item({
 
   useFrame((_, dt) => {
     const d = suave(destaque(estado, ato, quando));
-    corpo.current.scale.setScalar(THREE.MathUtils.damp(corpo.current.scale.x, 0.8 + 0.34 * d, 4, dt));
+    // projeto com tela de verdade: escolhido, o objeto vira ícone encostado na moldura (lugar em mapa.ts)
+    const tela = TELAS[quando];
+    const lado = tela ? d : 0;
+    corpo.current.scale.setScalar(
+      THREE.MathUtils.damp(corpo.current.scale.x, (0.8 + 0.34 * d) * (1 - 0.5 * lado), 4, dt),
+    );
+    if (tela) {
+      const desvio = DESVIO_DA_TELA[tela.moldura];
+      const assento = OBJETO_NA_TELA[tela.moldura];
+      const p = corpo.current.position;
+      p.x = THREE.MathUtils.damp(p.x, (desvio.x + assento.x) * lado, 4, dt);
+      p.y = THREE.MathUtils.damp(p.y, (desvio.y + assento.y) * lado, 4, dt);
+      p.z = THREE.MathUtils.damp(p.z, 0.5 * lado, 4, dt);
+    }
     corpo.current.rotation.y += dt * gira * (0.4 + d);
     for (const { m, base } of materiais.current) {
       m.emissiveIntensity = THREE.MathUtils.damp(m.emissiveIntensity, base * (0.12 + 0.6 * d), 5, dt);
@@ -81,9 +96,9 @@ const Mat = ({
 // Ato 0: peças soltas que se montam ao abrir e se soltam ao descer.
 export function Nucleo({ estado }: { estado: RefEstado }) {
   const QTD = 84;
-  const pecas = useRef<THREE.InstancedMesh>(null!);
-  const miolo = useRef<THREE.Mesh>(null!);
-  const gaiola = useRef<THREE.Mesh>(null!);
+  const pecas = useRef<THREE.InstancedMesh>(null);
+  const miolo = useRef<THREE.Mesh>(null);
+  const gaiola = useRef<THREE.Mesh>(null);
   const inicio = useRef<number | null>(null);
   const aux = useMemo(() => new THREE.Object3D(), []);
   const dados = useMemo(
@@ -108,6 +123,11 @@ export function Nucleo({ estado }: { estado: RefEstado }) {
   );
 
   useFrame(({ clock }) => {
+    // com o modelo carregado as peças em código saem de cena e os refs ficam vazios
+    const montadas = pecas.current;
+    const centro = miolo.current;
+    const grade = gaiola.current;
+    if (!montadas || !centro || !grade) return;
     if (inicio.current === null) inicio.current = clock.elapsedTime;
     const t = clock.elapsedTime - inicio.current;
     const monta = suave(t / 3);
@@ -118,31 +138,33 @@ export function Nucleo({ estado }: { estado: RefEstado }) {
       aux.rotation.set(d.giro + t * 0.5, d.giro * 2 + t * 0.35, 0);
       aux.scale.setScalar(d.tam * (0.7 + 0.5 * k));
       aux.updateMatrix();
-      pecas.current.setMatrixAt(i, aux.matrix);
+      montadas.setMatrixAt(i, aux.matrix);
     });
-    pecas.current.instanceMatrix.needsUpdate = true;
-    pecas.current.rotation.y = t * 0.1;
-    miolo.current.rotation.set(t * 0.25, t * 0.4, 0);
-    miolo.current.scale.setScalar(0.25 + 0.75 * k);
-    gaiola.current.rotation.set(-t * 0.12, -t * 0.2, 0);
-    gaiola.current.scale.setScalar(0.4 + 0.6 * k);
+    montadas.instanceMatrix.needsUpdate = true;
+    montadas.rotation.y = t * 0.1;
+    centro.rotation.set(t * 0.25, t * 0.4, 0);
+    centro.scale.setScalar(0.25 + 0.75 * k);
+    grade.rotation.set(-t * 0.12, -t * 0.2, 0);
+    grade.scale.setScalar(0.4 + 0.6 * k);
   });
 
   return (
-    <group scale={0.74}>
-      <instancedMesh ref={pecas} args={[undefined, undefined, QTD]}>
-        <tetrahedronGeometry args={[1, 0]} />
-        <Mat cor="#b794ff" brilho={0.55} />
-      </instancedMesh>
-      <mesh ref={miolo}>
-        <icosahedronGeometry args={[1.05, 0]} />
-        <Mat cor="#7c4dff" brilho={0.8} metal={0.4} aspero={0.3} />
-      </mesh>
-      <mesh ref={gaiola}>
-        <icosahedronGeometry args={[1.55, 1]} />
-        <meshBasicMaterial color="#d6c4ff" wireframe transparent opacity={0.35} />
-      </mesh>
-    </group>
+    <PecaDoAmbiente peca="nucleo" cor="#b794ff">
+      <group scale={0.74}>
+        <instancedMesh ref={pecas} args={[undefined, undefined, QTD]}>
+          <tetrahedronGeometry args={[1, 0]} />
+          <Mat cor="#b794ff" brilho={0.55} />
+        </instancedMesh>
+        <mesh ref={miolo}>
+          <icosahedronGeometry args={[1.05, 0]} />
+          <Mat cor="#7c4dff" brilho={0.8} metal={0.4} aspero={0.3} />
+        </mesh>
+        <mesh ref={gaiola}>
+          <icosahedronGeometry args={[1.55, 1]} />
+          <meshBasicMaterial color="#d6c4ff" wireframe transparent opacity={0.35} />
+        </mesh>
+      </group>
+    </PecaDoAmbiente>
   );
 }
 
@@ -406,80 +428,88 @@ export function Blocos() {
 
 export function Servico({ cor }: { cor: string }) {
   return (
-    <group>
-      <mesh>
-        <boxGeometry args={[1.5, 1.1, 1.5]} />
-        <Mat cor="#21142e" brilho={0.15} />
-      </mesh>
-      <mesh position={[0, 0.58, 0]}>
-        <boxGeometry args={[1.3, 0.07, 1.3]} />
-        <Mat cor={cor} brilho={1.4} />
-      </mesh>
-      <mesh position={[0, 0.1, 0.76]}>
-        <boxGeometry args={[1.0, 0.05, 0.02]} />
-        <Mat cor={cor} brilho={1.6} />
-      </mesh>
-    </group>
+    <PecaDoAmbiente peca="servico" cor={cor}>
+      <group>
+        <mesh>
+          <boxGeometry args={[1.5, 1.1, 1.5]} />
+          <Mat cor="#21142e" brilho={0.15} />
+        </mesh>
+        <mesh position={[0, 0.58, 0]}>
+          <boxGeometry args={[1.3, 0.07, 1.3]} />
+          <Mat cor={cor} brilho={1.4} />
+        </mesh>
+        <mesh position={[0, 0.1, 0.76]}>
+          <boxGeometry args={[1.0, 0.05, 0.02]} />
+          <Mat cor={cor} brilho={1.6} />
+        </mesh>
+      </group>
+    </PecaDoAmbiente>
   );
 }
 
 export function CoracaoDoHarness() {
-  const fora = useRef<THREE.Mesh>(null!);
+  const fora = useRef<THREE.Mesh>(null);
   useFrame(({ clock }) => {
-    fora.current.rotation.set(clock.elapsedTime * 0.3, clock.elapsedTime * 0.45, 0);
+    fora.current?.rotation.set(clock.elapsedTime * 0.3, clock.elapsedTime * 0.45, 0);
   });
   return (
-    <group>
-      <mesh>
-        <octahedronGeometry args={[0.7, 0]} />
-        <Mat cor="#88a4d8" brilho={1.3} />
-      </mesh>
-      <mesh ref={fora}>
-        <octahedronGeometry args={[1.25, 0]} />
-        <meshBasicMaterial color="#b9c9ee" wireframe transparent opacity={0.55} />
-      </mesh>
-    </group>
+    <PecaDoAmbiente peca="coracao" cor="#88a4d8">
+      <group>
+        <mesh>
+          <octahedronGeometry args={[0.7, 0]} />
+          <Mat cor="#88a4d8" brilho={1.3} />
+        </mesh>
+        <mesh ref={fora}>
+          <octahedronGeometry args={[1.25, 0]} />
+          <meshBasicMaterial color="#b9c9ee" wireframe transparent opacity={0.55} />
+        </mesh>
+      </group>
+    </PecaDoAmbiente>
   );
 }
 
 export function Torre({ cor }: { cor: string }) {
-  const luzes = useRef<THREE.Group>(null!);
+  const luzes = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
-    luzes.current.children.forEach((luz, i) => {
+    luzes.current?.children.forEach((luz, i) => {
       const liga = Math.sin(clock.elapsedTime * (2 + acaso(i) * 4) + i) > -0.2;
       luz.visible = liga;
     });
   });
   return (
-    <group>
-      <mesh>
-        <boxGeometry args={[1.3, 3.4, 1.3]} />
-        <Mat cor="#191225" brilho={0.1} />
-      </mesh>
-      <group ref={luzes}>
-        {Array.from({ length: 10 }, (_, i) => (
-          <mesh key={i} position={[(i % 2 ? 0.3 : -0.3), 1.35 - Math.floor(i / 2) * 0.62, 0.66]}>
-            <boxGeometry args={[0.36, 0.07, 0.02]} />
-            <meshBasicMaterial color={cor} toneMapped={false} />
-          </mesh>
-        ))}
+    <PecaDoAmbiente peca="torre" cor={cor}>
+      <group>
+        <mesh>
+          <boxGeometry args={[1.3, 3.4, 1.3]} />
+          <Mat cor="#191225" brilho={0.1} />
+        </mesh>
+        <group ref={luzes}>
+          {Array.from({ length: 10 }, (_, i) => (
+            <mesh key={i} position={[(i % 2 ? 0.3 : -0.3), 1.35 - Math.floor(i / 2) * 0.62, 0.66]}>
+              <boxGeometry args={[0.36, 0.07, 0.02]} />
+              <meshBasicMaterial color={cor} toneMapped={false} />
+            </mesh>
+          ))}
+        </group>
       </group>
-    </group>
+    </PecaDoAmbiente>
   );
 }
 
 export function Marco({ cor }: { cor: string }) {
   return (
-    <group>
-      <mesh rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[0.62, 0.05, 8, 40]} />
-        <Mat cor={cor} brilho={1.2} />
-      </mesh>
-      <mesh>
-        <octahedronGeometry args={[0.24, 0]} />
-        <Mat cor="#ffffff" brilho={1.1} />
-      </mesh>
-    </group>
+    <PecaDoAmbiente peca="marco" cor={cor}>
+      <group>
+        <mesh rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.62, 0.05, 8, 40]} />
+          <Mat cor={cor} brilho={1.2} />
+        </mesh>
+        <mesh>
+          <octahedronGeometry args={[0.24, 0]} />
+          <Mat cor="#ffffff" brilho={1.1} />
+        </mesh>
+      </group>
+    </PecaDoAmbiente>
   );
 }
 

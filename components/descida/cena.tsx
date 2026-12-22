@@ -4,7 +4,22 @@ import { MutableRefObject, useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { ATOS } from "@/content/descida";
-import { acaso, CHAO_DA_MAQUINA, FOCO_DE, LIGACOES, LUGAR, ORBITAS, POSE, RefEstado, ROTULOS, suave, V3 } from "./mapa";
+import {
+  acaso,
+  CHAO_DA_MAQUINA,
+  FOCO_DE,
+  LIGACOES,
+  LUGAR,
+  DESVIO_DA_TELA,
+  MEDIDA_DA_TELA,
+  ORBITAS,
+  POSE,
+  RefEstado,
+  ROTULOS,
+  suave,
+  V3,
+} from "./mapa";
+import { TELAS } from "./telas";
 import { instante } from "./transicao";
 import {
   Aliancas,
@@ -162,6 +177,31 @@ function Projetor({ estado, rotulos }: { estado: RefEstado; rotulos: RefRotulos 
       estado.current.foco.ok = v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1;
     } else {
       estado.current.foco.ok = false;
+    }
+    // a moldura com a tela de verdade do projeto escolhido
+    const moldura = estado.current.tela;
+    const registro = TELAS[escolhida];
+    if (registro && parado && lugarDoFoco) {
+      const medida = MEDIDA_DA_TELA[registro.moldura];
+      const desvio = DESVIO_DA_TELA[registro.moldura];
+      centro.set(lugarDoFoco[0] + desvio.x, lugarDoFoco[1] + desvio.y, lugarDoFoco[2]);
+      v.copy(centro).project(camera);
+      const cx = (v.x * 0.5 + 0.5) * size.width;
+      const cy = (-v.y * 0.5 + 0.5) * size.height;
+      const naFrente = v.z < 1;
+      borda.set(medida.larg / 2, 0, 0).applyQuaternion(camera.quaternion).add(centro).project(camera);
+      const meiaLarg = Math.abs((borda.x * 0.5 + 0.5) * size.width - cx);
+      const meiaAlt = meiaLarg * (medida.alt / medida.larg);
+      moldura.id = escolhida;
+      moldura.x = cx - meiaLarg;
+      moldura.y = cy - meiaAlt;
+      moldura.w = meiaLarg * 2;
+      moldura.h = meiaAlt * 2;
+      const ato = Math.min(ULTIMO, Math.max(0, Math.round(estado.current.p)));
+      moldura.ok = naFrente && meiaLarg > 20 && destaque(estado, ato, escolhida) > 0.85;
+    } else {
+      moldura.id = null;
+      moldura.ok = false;
     }
     // a foto, nítida, acompanha o aro do 3D
     const foto = rotulos.current.foto;
@@ -395,11 +435,13 @@ export default function Cena({
   rotulos,
   pixel,
   aoPerderContexto,
+  aoFicarPronta,
 }: {
   estado: RefEstado;
   rotulos: RefRotulos;
   pixel: number;
   aoPerderContexto: () => void;
+  aoFicarPronta?: () => void;
 }) {
   return (
     <Canvas
@@ -407,6 +449,8 @@ export default function Cena({
       // não volta: avisa a página, que monta um canvas novo.
       onCreated={({ gl }) => {
         gl.domElement.addEventListener("webglcontextlost", aoPerderContexto, { once: true });
+        // dois quadros depois de criada, a cena já desenhou: a tela de carregamento pode sair
+        requestAnimationFrame(() => requestAnimationFrame(() => aoFicarPronta?.()));
       }}
       flat
       dpr={1 / pixel}

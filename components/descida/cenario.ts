@@ -1,6 +1,8 @@
 // Cenário em pixel art PROVISÓRIO, pintado por código só para a demo
 // (decisão do Pedro em 2026-12-22: arte de verdade só depois de validar o caminho).
 // Cada ato tem três camadas: fundo, meio e frente, que andam em velocidades diferentes.
+// Quando o ato tem arte pintada de verdade (arte.ts), a imagem cobre a camada e este código fica de reserva.
+import { ARTE_DO_CENARIO, ArteDoAto } from "./arte";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -798,14 +800,59 @@ function jardim(w: number, h: number): Camadas {
   return camadas;
 }
 
-export function pintarCenarios(w: number, h: number): Record<number, Camadas> {
+// `semCodigo` poupa a pintura do ato cujas três camadas já vêm de imagem: ele recebe telas em branco.
+export function pintarCenarios(
+  w: number,
+  h: number,
+  semCodigo: (ato: number) => boolean = () => false
+): Record<number, Camadas> {
+  const pintar = (ato: number, pintor: (w: number, h: number) => Camadas): Camadas =>
+    semCodigo(ato) ? { fundo: nova(w, h), meio: nova(w, h), frente: nova(w, h) } : pintor(w, h);
   return {
-    0: superficie(w, h),
-    1: oficina(w, h),
-    2: galeria(w, h),
-    3: laboratorio(w, h),
-    4: maquinas(w, h),
-    5: estratos(w, h),
-    6: jardim(w, h),
+    0: pintar(0, superficie),
+    1: pintar(1, oficina),
+    2: pintar(2, galeria),
+    3: pintar(3, laboratorio),
+    4: pintar(4, maquinas),
+    5: pintar(5, estratos),
+    6: pintar(6, jardim),
   };
+}
+
+// --- arte pintada de verdade (arte.ts), com o código acima de reserva ---
+
+export type NomeDaCamada = keyof Camadas;
+export const NOMES_DAS_CAMADAS = ["fundo", "meio", "frente"] as const;
+export type FonteDaCamada = { tipo: "imagem"; url: string } | { tipo: "codigo" };
+
+// De onde vem a camada de um ato: do PNG do registro ou, sem registro, do código.
+export function fonteDaCamada(
+  ato: number,
+  camada: NomeDaCamada,
+  registro: Partial<Record<number, ArteDoAto>> = ARTE_DO_CENARIO
+): FonteDaCamada {
+  const url = registro[ato]?.[camada];
+  return url ? { tipo: "imagem", url } : { tipo: "codigo" };
+}
+
+// Onde a imagem cai numa tela de w x h: cobre tudo sem deformar (como `object-fit: cover`),
+// centrada na largura e ancorada embaixo; o que sobra é cortado dos lados ou de cima.
+export function encaixeDaImagem(larguraDaImagem: number, alturaDaImagem: number, w: number, h: number) {
+  const escala = Math.max(w / larguraDaImagem, h / alturaDaImagem);
+  const largura = Math.max(w, Math.round(larguraDaImagem * escala));
+  const altura = Math.max(h, Math.round(alturaDaImagem * escala));
+  return { x: Math.floor((w - largura) / 2), y: h - altura, largura, altura };
+}
+
+// Troca o que há na tela da camada pela imagem, sem suavizar. Devolve false (e não toca na tela)
+// se a imagem ainda não carregou ou veio quebrada: aí fica a versão em código.
+export function pintarImagem(tela: HTMLCanvasElement, imagem: HTMLImageElement): boolean {
+  if (!imagem.complete || !imagem.naturalWidth || !imagem.naturalHeight) return false;
+  const c = tela.getContext("2d");
+  if (!c) return false;
+  const e = encaixeDaImagem(imagem.naturalWidth, imagem.naturalHeight, tela.width, tela.height);
+  c.clearRect(0, 0, tela.width, tela.height);
+  c.imageSmoothingEnabled = false;
+  c.drawImage(imagem, e.x, e.y, e.largura, e.altura);
+  return true;
 }
