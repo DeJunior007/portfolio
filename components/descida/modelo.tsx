@@ -2,9 +2,11 @@
 
 // Carregador das peças 3D do AMBIENTE. Peça com registro em modelos.ts troca a versão em código
 // pelo .glb; peça sem registro (ou com o arquivo falhando) continua como está em objetos.tsx.
-import { ReactNode, useEffect, useState } from "react";
+import { createContext, ReactNode, useContext, useEffect, useState } from "react";
+import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { Modelo, MODELOS, Peca } from "./modelos";
+import type { RefEstado } from "./mapa";
+import { ATO_DA_PECA, Modelo, MODELOS, Peca } from "./modelos";
 // objetos.tsx também importa este arquivo: DEGRAUS só pode ser lido dentro de função, nunca no topo do módulo.
 import { DEGRAUS } from "./objetos";
 
@@ -15,13 +17,20 @@ export function escolherModelo(peca: Peca, registro: Partial<Record<Peca, Modelo
   return registro[peca] ?? null;
 }
 
+// Distância, em atos, a partir da qual vale pedir o arquivo: um ato antes, para chegar pronto.
+export const PERTO_DO_ATO = 1.2;
+export const pertoDaPeca = (peca: Peca, p: number) => Math.abs(p - ATO_DA_PECA[peca]) <= PERTO_DO_ATO;
+
+// Quem acende os materiais no destaque (o Item) precisa saber que a peça trocou.
+export const PecaTrocou = createContext<() => void>(() => {});
+
 // O .glb chega sem textura: todo mesh ganha o mesmo material toon, na cor pedida e com os 4 degraus
 // dos objetos em código. Devolve o material, que é de quem chamou (um por instância, para o dispose).
-export function vestirDeToon(raiz: THREE.Object3D, cor: string): THREE.MeshToonMaterial {
+export function vestirDeToon(raiz: THREE.Object3D, cor: string, brilho = BRILHO_DO_MODELO): THREE.MeshToonMaterial {
   const material = new THREE.MeshToonMaterial({
     color: cor,
     emissive: cor,
-    emissiveIntensity: BRILHO_DO_MODELO,
+    emissiveIntensity: brilho,
     gradientMap: DEGRAUS,
   });
   raiz.traverse((o) => {
@@ -56,12 +65,33 @@ export function carregarModelo(arquivo: string): Promise<THREE.Group> {
   return pedido;
 }
 
-export function PecaDoAmbiente({ peca, cor, children }: { peca: Peca; cor: string; children: ReactNode }) {
+// `sempre` é o que continua por cima da peça, em código ou em modelo (as luzes que piscam).
+export function PecaDoAmbiente({
+  peca,
+  cor,
+  estado,
+  sempre,
+  children,
+}: {
+  peca: Peca;
+  cor: string;
+  estado: RefEstado;
+  sempre?: ReactNode;
+  children: ReactNode;
+}) {
   const registro = escolherModelo(peca);
+  const [chegou, setChegou] = useState(false);
   const [copia, setCopia] = useState<THREE.Object3D | null>(null);
+  const trocou = useContext(PecaTrocou);
+
+  useFrame(() => {
+    if (registro && !chegou && pertoDaPeca(peca, estado.current.p)) setChegou(true);
+  });
+
+  useEffect(() => trocou(), [copia, trocou]);
 
   useEffect(() => {
-    if (!registro) return;
+    if (!registro || !chegou) return;
     let vivo = true;
     let material: THREE.MeshToonMaterial | null = null;
     carregarModelo(registro.arquivo).then(
@@ -69,7 +99,7 @@ export function PecaDoAmbiente({ peca, cor, children }: { peca: Peca; cor: strin
         if (!vivo) return;
         // cópia por instância: a mesma peça aparece várias vezes, cada uma com a sua cor
         const propria = cena.clone(true);
-        material = vestirDeToon(propria, cor);
+        material = vestirDeToon(propria, cor, registro.brilho);
         setCopia(propria);
       },
       () => {
@@ -81,12 +111,18 @@ export function PecaDoAmbiente({ peca, cor, children }: { peca: Peca; cor: strin
       setCopia(null);
       material?.dispose();
     };
-  }, [registro, cor]);
+  }, [registro, chegou, cor]);
 
-  if (!registro || !copia) return <>{children}</>;
   return (
-    <group scale={registro.escala} rotation={registro.giro}>
-      <primitive object={copia} />
-    </group>
+    <>
+      {registro && copia ? (
+        <group scale={registro.escala} rotation={registro.giro}>
+          <primitive object={copia} />
+        </group>
+      ) : (
+        children
+      )}
+      {sempre}
+    </>
   );
 }

@@ -2,11 +2,12 @@
 
 // Objetos provisórios, montados com formas simples em código.
 // Na versão final cada um dá lugar a um modelo 3D gerado (um por projeto).
-import { ReactNode, useEffect, useMemo, useRef } from "react";
+import { ReactNode, useCallback, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { acaso, DESVIO_DA_TELA, OBJETO_NA_TELA, RefEstado, suave, V3 } from "./mapa";
-import { PecaDoAmbiente } from "./modelo";
+import { PecaDoAmbiente, PecaTrocou } from "./modelo";
+import { MODELOS } from "./modelos";
 import { TELAS } from "./telas";
 
 // Luz em degraus (toon): com a tela em pixels grandes, o 3D lê como pixel art.
@@ -44,14 +45,21 @@ export function Item({
   const corpo = useRef<THREE.Group>(null!);
   const materiais = useRef<Array<{ m: THREE.MeshToonMaterial; base: number }>>([]);
 
-  useEffect(() => {
+  // roda na montagem e de novo quando um modelo do Tripo entra no lugar da peça em código
+  const recolher = useCallback(() => {
+    if (!corpo.current) return;
     const lista: Array<{ m: THREE.MeshToonMaterial; base: number }> = [];
     corpo.current.traverse((o) => {
       const m = (o as THREE.Mesh).material as THREE.MeshToonMaterial | undefined;
-      if (m && "emissiveIntensity" in m) lista.push({ m, base: m.emissiveIntensity });
+      if (!m || !("emissiveIntensity" in m)) return;
+      // o brilho de origem fica no material: na segunda volta ele já está escurecido
+      const base: number = (m.userData.brilhoDeOrigem ??= m.emissiveIntensity);
+      lista.push({ m, base });
     });
     materiais.current = lista;
   }, []);
+
+  useEffect(recolher, [recolher]);
 
   useFrame((_, dt) => {
     const d = suave(destaque(estado, ato, quando));
@@ -77,7 +85,9 @@ export function Item({
 
   return (
     <group position={pos}>
-      <group ref={corpo}>{children}</group>
+      <group ref={corpo}>
+        <PecaTrocou.Provider value={recolher}>{children}</PecaTrocou.Provider>
+      </group>
     </group>
   );
 }
@@ -149,7 +159,7 @@ export function Nucleo({ estado }: { estado: RefEstado }) {
   });
 
   return (
-    <PecaDoAmbiente peca="nucleo" cor="#b794ff">
+    <PecaDoAmbiente peca="nucleo" cor="#b794ff" estado={estado}>
       <group scale={0.74}>
         <instancedMesh ref={pecas} args={[undefined, undefined, QTD]}>
           <tetrahedronGeometry args={[1, 0]} />
@@ -426,9 +436,9 @@ export function Blocos() {
   );
 }
 
-export function Servico({ cor }: { cor: string }) {
+export function Servico({ cor, estado }: { cor: string; estado: RefEstado }) {
   return (
-    <PecaDoAmbiente peca="servico" cor={cor}>
+    <PecaDoAmbiente peca="servico" cor={cor} estado={estado}>
       <group>
         <mesh>
           <boxGeometry args={[1.5, 1.1, 1.5]} />
@@ -447,13 +457,13 @@ export function Servico({ cor }: { cor: string }) {
   );
 }
 
-export function CoracaoDoHarness() {
+export function CoracaoDoHarness({ estado }: { estado: RefEstado }) {
   const fora = useRef<THREE.Mesh>(null);
   useFrame(({ clock }) => {
     fora.current?.rotation.set(clock.elapsedTime * 0.3, clock.elapsedTime * 0.45, 0);
   });
   return (
-    <PecaDoAmbiente peca="coracao" cor="#88a4d8">
+    <PecaDoAmbiente peca="coracao" cor="#88a4d8" estado={estado}>
       <group>
         <mesh>
           <octahedronGeometry args={[0.7, 0]} />
@@ -468,8 +478,12 @@ export function CoracaoDoHarness() {
   );
 }
 
-export function Torre({ cor }: { cor: string }) {
+export function Torre({ cor, estado }: { cor: string; estado: RefEstado }) {
   const luzes = useRef<THREE.Group>(null);
+  // logo à frente da caixa em código ou do rack do Tripo
+  const frente = MODELOS.torre?.frente ?? 0.66;
+  // o rack do Tripo perde altura para a antena: as fileiras ficam mais juntas
+  const [topo, passo] = MODELOS.torre ? [0.95, 0.5] : [1.35, 0.62];
   useFrame(({ clock }) => {
     luzes.current?.children.forEach((luz, i) => {
       const liga = Math.sin(clock.elapsedTime * (2 + acaso(i) * 4) + i) > -0.2;
@@ -477,28 +491,32 @@ export function Torre({ cor }: { cor: string }) {
     });
   });
   return (
-    <PecaDoAmbiente peca="torre" cor={cor}>
-      <group>
-        <mesh>
-          <boxGeometry args={[1.3, 3.4, 1.3]} />
-          <Mat cor="#191225" brilho={0.1} />
-        </mesh>
+    <PecaDoAmbiente
+      peca="torre"
+      cor="#6a558f"
+      estado={estado}
+      sempre={
         <group ref={luzes}>
           {Array.from({ length: 10 }, (_, i) => (
-            <mesh key={i} position={[(i % 2 ? 0.3 : -0.3), 1.35 - Math.floor(i / 2) * 0.62, 0.66]}>
+            <mesh key={i} position={[(i % 2 ? 0.3 : -0.3), topo - Math.floor(i / 2) * passo, frente]}>
               <boxGeometry args={[0.36, 0.07, 0.02]} />
               <meshBasicMaterial color={cor} toneMapped={false} />
             </mesh>
           ))}
         </group>
-      </group>
+      }
+    >
+      <mesh>
+        <boxGeometry args={[1.3, 3.4, 1.3]} />
+        <Mat cor="#191225" brilho={0.1} />
+      </mesh>
     </PecaDoAmbiente>
   );
 }
 
-export function Marco({ cor }: { cor: string }) {
+export function Marco({ cor, estado }: { cor: string; estado: RefEstado }) {
   return (
-    <PecaDoAmbiente peca="marco" cor={cor}>
+    <PecaDoAmbiente peca="marco" cor={cor} estado={estado}>
       <group>
         <mesh rotation={[Math.PI / 2, 0, 0]}>
           <torusGeometry args={[0.62, 0.05, 8, 40]} />

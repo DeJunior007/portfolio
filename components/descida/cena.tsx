@@ -373,17 +373,17 @@ function Mundo({ estado }: { estado: RefEstado }) {
         ] as const
       ).map(([id, cor]) => (
         <Item key={id} ato={4} quando="servicos" pos={LUGAR[id]} estado={estado} gira={0}>
-          <Servico cor={cor} />
+          <Servico cor={cor} estado={estado} />
         </Item>
       ))}
       <Item ato={4} quando="bastidor" pos={LUGAR.harness} estado={estado}>
-        <CoracaoDoHarness />
+        <CoracaoDoHarness estado={estado} />
       </Item>
       <Item ato={4} quando="bastidor" pos={LUGAR.vpsClientes} estado={estado} gira={0}>
-        <Torre cor="#f2c14e" />
+        <Torre cor="#f2c14e" estado={estado} />
       </Item>
       <Item ato={4} quando="bastidor" pos={LUGAR.vpsProdutos} estado={estado} gira={0}>
-        <Torre cor="#4cd6c9" />
+        <Torre cor="#4cd6c9" estado={estado} />
       </Item>
       {LIGACOES.map(([de, ate]) => (
         <Ligacao key={`${de}-${ate}`} de={topo(de)} ate={topo(ate, -0.9)} cor={COR(4)} estado={estado} />
@@ -396,7 +396,7 @@ function Mundo({ estado }: { estado: RefEstado }) {
       </mesh>
       {marcos.map((id) => (
         <Item key={id} ato={5} quando={id} pos={LUGAR[id]} estado={estado}>
-          <Marco cor={COR(5)} />
+          <Marco cor={COR(5)} estado={estado} />
         </Item>
       ))}
 

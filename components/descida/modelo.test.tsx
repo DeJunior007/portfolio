@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { BRILHO_DO_MODELO, carregarModelo, escolherModelo, vestirDeToon } from "./modelo";
+import { BRILHO_DO_MODELO, carregarModelo, escolherModelo, pertoDaPeca, vestirDeToon } from "./modelo";
 import { Modelo, MODELOS, Peca } from "./modelos";
 import { DEGRAUS } from "./objetos";
 
@@ -41,6 +41,16 @@ describe("escolherModelo", () => {
   });
 });
 
+describe("pertoDaPeca (o arquivo só é pedido perto do ato da peça)", () => {
+  it("a torre do ato 4 fica de fora na abertura e entra um ato antes", () => {
+    expect(pertoDaPeca("torre", 0)).toBe(false);
+    expect(pertoDaPeca("torre", 2)).toBe(false);
+    expect(pertoDaPeca("torre", 3)).toBe(true);
+    expect(pertoDaPeca("torre", 4)).toBe(true);
+    expect(pertoDaPeca("torre", 6)).toBe(false);
+  });
+});
+
 describe("vestirDeToon", () => {
   // um modelo como o que vem do .glb: meshes em níveis diferentes, um deles com lista de materiais
   const montar = () => {
@@ -72,6 +82,11 @@ describe("vestirDeToon", () => {
       expect(m.emissiveIntensity).toBe(BRILHO_DO_MODELO);
       expect(m.gradientMap).toBe(DEGRAUS);
     }
+  });
+
+  it("usa o brilho do registro quando ele vem", () => {
+    const raiz = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+    expect(vestirDeToon(raiz, "#6a558f", 0.12).emissiveIntensity).toBe(0.12);
   });
 
   it("também veste a raiz quando ela é o próprio mesh", () => {
