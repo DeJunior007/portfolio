@@ -2,6 +2,12 @@
 
 Toda mudança em token, componente ou padrão de tela, a mais recente primeiro.
 
+## 2026-12-22 — telas de todos os projetos e primeira peça 3D
+
+- **`Moldura` com mídia nos projetos** (`components/descida/telas.ts`): cada projeto tem vídeo (webm com mp4 de reserva) e dois prints; o teste `telas.test.ts` cruza projetos, registros e arquivos.
+- **Peça do ambiente em modelo 3D** (`PecaDoAmbiente`): a torre das VPS vem de `public/descida/modelos/torre.glb`. O arquivo só é pedido um ato antes de aparecer, acende com o destaque do `Item`, e a prop nova `sempre` mantém por cima da peça o que é animado em código (as luzes). O registro ganhou `brilho` e `frente`.
+- **Cabeçalho na versão leve** com fundo `--pixel-tinta` e borda na `--cor-ato`: o texto rolava por baixo e ficava ilegível.
+
 ## 2026-12-22 — adendo de abertura e celular (regularização)
 
 - **`Progress` sem o `@radix-ui/react-progress`**: o minificador do Next 13.5.1 quebra o build com esse pacote; o componente passou a escrever o papel e os atributos de acessibilidade. Props e classes iguais.
