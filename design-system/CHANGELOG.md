@@ -2,6 +2,12 @@
 
 Toda mudança em token, componente ou padrão de tela, a mais recente primeiro.
 
+## 2026-12-22 — recuperação quando o navegador perde os gráficos
+
+- **Componente novo** `GuardaDaCena` (`components/descida/guarda-da-cena.tsx`): barreira de erro em volta da cena 3D; sem contexto WebGL, a página cai para a versão leve no mesmo ato, em vez de sumir.
+- **`Moldura`**: vídeo que falha dá lugar aos prints. Falha de decodificação vale para a página toda até recarregar.
+- **Cenários** (3D e versão leve) são repintados quando o contexto 2D volta.
+
 ## 2026-12-22 — telas de todos os projetos e primeira peça 3D
 
 - **`Moldura` com mídia nos projetos** (`components/descida/telas.ts`): cada projeto tem vídeo (webm com mp4 de reserva) e dois prints; o teste `telas.test.ts` cruza projetos, registros e arquivos.

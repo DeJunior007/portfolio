@@ -4,7 +4,7 @@
 // A carcaça é desenhada em CSS, com borda dura; a mídia fica nítida, sem pixelar.
 // A raiz tem o tamanho exato da ÁREA DA TELA: a carcaça e o pé transbordam para fora dela,
 // então quem posiciona a moldura só precisa saber onde a tela fica.
-import { CSSProperties, useEffect, useRef, useState } from "react";
+import { CSSProperties, SyntheticEvent, useEffect, useRef, useState } from "react";
 import { Idioma } from "@/content/descida";
 import { AspectRatio } from "@/components/ui/aspect-ratio";
 import { Tela } from "./telas";
@@ -31,6 +31,18 @@ const NITIDA: CSSProperties = { imageRendering: "auto" };
 // o vídeo tem um .mp4 de mesmo nome ao lado, de reserva
 export const reservaEmMp4 = (video: string) => video.replace(/\.webm$/i, ".mp4");
 
+// MediaError.MEDIA_ERR_DECODE: o navegador baixou o vídeo, mas não conseguiu decodificar
+const ERRO_DE_DECODIFICACAO = 3;
+
+// Se a máquina falhou ao decodificar um vídeo, falharia nos outros também (e pode derrubar a placa
+// de novo): vale para a página toda, até recarregar.
+let semDecodificar = false;
+
+// só para os testes: esquece a falha de decodificação
+export const esquecerFalhaDeVideo = () => {
+  semDecodificar = false;
+};
+
 export interface PropsDaMoldura {
   id: string; // id da parada do projeto (a chave em TELAS)
   tela: Tela;
@@ -41,7 +53,10 @@ export interface PropsDaMoldura {
 export function Moldura({ id, tela, idioma, tocando }: PropsDaMoldura) {
   const video = useRef<HTMLVideoElement>(null);
   const [indice, setIndice] = useState(0);
-  const temVideo = Boolean(tela.video);
+  const [falhou, setFalhou] = useState<string | null>(null); // o vídeo que não deu para mostrar
+  // o vídeo que vai para a página; se falhou, os prints entram no lugar
+  const filme = semDecodificar || falhou === tela.video ? undefined : tela.video;
+  const temVideo = Boolean(filme);
   const carcaca = CARCACA[tela.moldura];
   const alt = tela.alt[idioma];
 
@@ -55,7 +70,15 @@ export function Moldura({ id, tela, idioma, tocando }: PropsDaMoldura) {
     } else {
       v.pause();
     }
-  }, [tocando, tela.video]);
+  }, [tocando, filme]);
+
+  // o vídeo parou com erro depois de carregado
+  const aoFalharOVideo = (e: SyntheticEvent<HTMLVideoElement>) => {
+    // no React, o erro de cada <source> também sobe até aqui: esse é tratado na última <source>
+    if (e.target !== e.currentTarget) return;
+    if (e.currentTarget.error?.code === ERRO_DE_DECODIFICACAO) semDecodificar = true;
+    setFalhou(filme ?? null);
+  };
 
   // sem vídeo, os prints passam sozinhos enquanto é a vez dela
   const quantos = tela.prints.length;
@@ -132,7 +155,7 @@ export function Moldura({ id, tela, idioma, tocando }: PropsDaMoldura) {
       {/* a área da tela: é aqui que a mídia aparece, nítida */}
       <div className="relative overflow-hidden bg-black" style={{ boxShadow: `0 0 0 3px ${TRACO}` }}>
         <AspectRatio ratio={PROPORCAO_DA_TELA[tela.moldura]}>
-          {tela.video ? (
+          {filme ? (
             <video
               ref={video}
               className="absolute inset-0 h-full w-full object-cover"
@@ -144,9 +167,11 @@ export function Moldura({ id, tela, idioma, tocando }: PropsDaMoldura) {
               poster={tela.prints[0]}
               aria-label={alt}
               tabIndex={-1}
+              onError={aoFalharOVideo}
             >
-              <source src={tela.video} type="video/webm" />
-              <source src={reservaEmMp4(tela.video)} type="video/mp4" />
+              <source src={filme} type="video/webm" />
+              {/* o navegador tenta em ordem: se a última falhou, nenhuma serviu */}
+              <source src={reservaEmMp4(filme)} type="video/mp4" onError={() => setFalhou(filme)} />
             </video>
           ) : (
             montados.map((print, i) => (

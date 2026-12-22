@@ -94,6 +94,8 @@ function Fundo({ ato }: { ato: Ato }) {
     let visivel = typeof IntersectionObserver === "undefined";
     let pintado = "";
     let espera = 0;
+    let usado: typeof guardado = null; // de onde saiu a última pintura
+    let quadro = 0;
 
     const pintar = () => {
       if (!visivel) return;
@@ -113,6 +115,19 @@ function Fundo({ ato }: { ato: Ato }) {
       c.imageSmoothingEnabled = false;
       c.drawImage(origem, 0, 0);
       pintado = chave;
+      usado = guardado;
+    };
+
+    // O processo gráfico caiu e o canvas voltou vazio: esquece a pintura e refaz, uma vez por quadro.
+    // Só joga fora o cenário que esta seção usou: se outra já refez o dela, as demais aproveitam.
+    const aoRestaurar = () => {
+      if (quadro) return;
+      quadro = window.requestAnimationFrame(() => {
+        quadro = 0;
+        pintado = "";
+        if (guardado === usado) guardado = null;
+        pintar();
+      });
     };
 
     const aoRedimensionar = () => {
@@ -135,10 +150,13 @@ function Fundo({ ato }: { ato: Ato }) {
     vigia?.observe(area);
     pintar();
     window.addEventListener("resize", aoRedimensionar);
+    alvo.addEventListener("contextrestored", aoRestaurar);
     return () => {
       vigia?.disconnect();
       window.clearTimeout(espera);
       window.removeEventListener("resize", aoRedimensionar);
+      alvo.removeEventListener("contextrestored", aoRestaurar);
+      window.cancelAnimationFrame(quadro);
     };
   }, [arte, ato.id]);
 

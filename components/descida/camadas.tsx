@@ -81,6 +81,18 @@ export function Camadas({
     let chegou = false;
     let antes = performance.now();
     let pedido = 0;
+    let repintar = false;
+
+    // O navegador perdeu os canvas 2D (queda do processo gráfico) e devolveu vazios. São 21 avisos
+    // quase juntos: aqui só marca, e o próximo quadro repinta tudo uma vez.
+    const aoRestaurar = () => {
+      repintar = true;
+    };
+    const telasDoCenario = () =>
+      Object.values(cenarios).flatMap((camadas) => NOMES_DAS_CAMADAS.map((nome) => camadas[nome]));
+    const largarTelas = () => {
+      for (const tela of telasDoCenario()) tela.removeEventListener("contextrestored", aoRestaurar);
+    };
 
     const montar = () => {
       W = Math.ceil(window.innerWidth / pixel);
@@ -96,9 +108,11 @@ export function Camadas({
         const fonte = fonteDaCamada(ato, nome);
         return fonte.tipo === "imagem" ? imagens.get(fonte.url) : undefined;
       };
+      largarTelas(); // as de antes saem da página: aviso atrasado delas não vale mais
       cenarios = pintarCenarios(W + MARGEM * 2, H + MARGEM * 2, (ato) =>
         NOMES_DAS_CAMADAS.every((nome) => carregada(ato, nome))
       );
+      for (const tela of telasDoCenario()) tela.addEventListener("contextrestored", aoRestaurar);
       // camada com arte: a imagem cobre a tela inteira (com a sobra da paralaxe); enquanto ela
       // não chega, e se falhar, fica a versão em código que acabou de ser pintada
       for (const [ato, camadas] of Object.entries(cenarios)) {
@@ -174,6 +188,11 @@ export function Camadas({
     const quadro = (agora: number) => {
       const dt = Math.min(50, agora - antes);
       antes = agora;
+      // antes de desenhar: as telas novas nascem escondidas e ganham lugar neste mesmo quadro
+      if (repintar) {
+        repintar = false;
+        montar();
+      }
       const s = dt / 1000;
       const t = instante(estado.current, agora);
       const { para } = estado.current.trans;
@@ -512,6 +531,7 @@ export function Camadas({
     return () => {
       vivo = false;
       cancelAnimationFrame(pedido);
+      largarTelas();
       window.removeEventListener("resize", montar);
       window.removeEventListener("mousemove", aoMover);
     };

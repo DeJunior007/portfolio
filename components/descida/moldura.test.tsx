@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { estadoInicial, RefEstado } from "./mapa";
-import { Moldura, TROCA_DE_PRINT_MS } from "./moldura";
+import { esquecerFalhaDeVideo, Moldura, TROCA_DE_PRINT_MS } from "./moldura";
 import { CamadaDeTelas, ENTRADA_DA_TELA_MS } from "./telas-camada";
 import type { Tela } from "./telas";
 
@@ -51,6 +51,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  esquecerFalhaDeVideo();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -113,6 +114,73 @@ describe("Moldura", () => {
       vi.advanceTimersByTime(TROCA_DE_PRINT_MS);
     });
     expect(screen.getByAltText("Tela de exemplo do projeto")).toHaveAttribute("src", "/descida/telas/a-2.webp");
+  });
+});
+
+describe("Moldura quando o vídeo falha", () => {
+  const COM_PRINTS: Tela = { ...DE_VIDEO, prints: ["/descida/telas/v-1.webp", "/descida/telas/v-2.webp"] };
+  const ALT = "Vídeo de exemplo do projeto";
+
+  // o jsdom não preenche video.error: entra à mão, como o navegador faria
+  const falharOVideo = (container: HTMLElement, code: number) => {
+    const video = container.querySelector("video") as HTMLVideoElement;
+    Object.defineProperty(video, "error", { configurable: true, value: { code } });
+    fireEvent.error(video);
+  };
+
+  const esperarPrintsPassando = (container: HTMLElement) => {
+    expect(container.querySelector("video")).toBeNull();
+    expect(container.querySelector("[data-tela]")).toHaveAttribute("data-midia", "print");
+    expect(screen.getByAltText(ALT)).toHaveAttribute("src", "/descida/telas/v-1.webp");
+    act(() => {
+      vi.advanceTimersByTime(TROCA_DE_PRINT_MS);
+    });
+    expect(screen.getByAltText(ALT)).toHaveAttribute("src", "/descida/telas/v-2.webp");
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: [...RELOGIOS] });
+  });
+
+  it("erro de decodificação: os prints passam e o próximo projeto já abre em print", () => {
+    const { container, unmount } = render(<Moldura id="shapei" tela={COM_PRINTS} idioma="pt-BR" tocando />);
+    expect(container.querySelector("video")).not.toBeNull();
+    falharOVideo(container, 3);
+    esperarPrintsPassando(container);
+    unmount();
+
+    play.mockClear();
+    const outra: Tela = { ...COM_PRINTS, video: "/descida/telas/outro.webm" };
+    const segundo = render(<Moldura id="ouri" tela={outra} idioma="pt-BR" tocando />);
+    esperarPrintsPassando(segundo.container);
+    expect(play).not.toHaveBeenCalled();
+  });
+
+  it("nenhuma <source> serviu: os prints passam, e só neste projeto", () => {
+    const { container, unmount } = render(<Moldura id="shapei" tela={COM_PRINTS} idioma="pt-BR" tocando />);
+    const [webm, mp4] = Array.from(container.querySelectorAll("source"));
+    // a primeira falhou: o navegador ainda vai tentar o .mp4
+    fireEvent.error(webm);
+    expect(container.querySelector("video")).not.toBeNull();
+    expect(container.querySelector("[data-tela]")).toHaveAttribute("data-midia", "video");
+    fireEvent.error(mp4);
+    esperarPrintsPassando(container);
+    unmount();
+
+    const outra: Tela = { ...COM_PRINTS, video: "/descida/telas/outro.webm" };
+    const segundo = render(<Moldura id="ouri" tela={outra} idioma="pt-BR" tocando />);
+    expect(segundo.container.querySelector("video")).not.toBeNull();
+  });
+
+  it("outro erro do vídeo (rede) não vale para os próximos projetos", () => {
+    const { container, unmount } = render(<Moldura id="shapei" tela={COM_PRINTS} idioma="pt-BR" tocando />);
+    falharOVideo(container, 2);
+    esperarPrintsPassando(container);
+    unmount();
+
+    const outra: Tela = { ...COM_PRINTS, video: "/descida/telas/outro.webm" };
+    const segundo = render(<Moldura id="ouri" tela={outra} idioma="pt-BR" tocando />);
+    expect(segundo.container.querySelector("video")).not.toBeNull();
   });
 });
 

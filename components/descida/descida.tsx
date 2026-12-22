@@ -22,6 +22,7 @@ import { Camadas } from "./camadas";
 import { TelaDeCarregamento } from "./carregando";
 import { Cartao, PIXEL } from "./cartao";
 import { Condessa } from "./condessa";
+import { GuardaDaCena } from "./guarda-da-cena";
 import { SecaoLeve } from "./leve";
 import { CamadaDeTelas } from "./telas-camada";
 import { estadoInicial, ORBITAS, ROTULOS } from "./mapa";
@@ -130,6 +131,16 @@ export function Descida() {
     window.addEventListener("resize", decidir);
     return () => window.removeEventListener("resize", decidir);
   }, []);
+
+  // A altura dos atos muda ao cair do 3D para a leve: quem estava num ato continua nele.
+  // Vem antes do efeito que mede os atos, que já leria a posição errada.
+  const modoAntes = useRef(modo);
+  useEffect(() => {
+    const caiu = modoAntes.current === "3d" && modo === "leve";
+    modoAntes.current = modo;
+    if (!caiu || atoNoMomento.current === 0) return;
+    document.querySelector(`[data-ato="${atoNoMomento.current}"]`)?.scrollIntoView({ behavior: "instant", block: "start" });
+  }, [modo]);
 
   useEffect(() => {
     let limites: Array<{ topo: number; altura: number }> = [];
@@ -336,7 +347,10 @@ export function Descida() {
         <>
           <Camadas estado={estado} pixel={tela.pixel} condessa={condessa} idioma={idiomaAtual} />
           <div className="fixed inset-0 z-[3]" aria-hidden>
-            <Cena key={vida3d} estado={estado} rotulos={rotulos} pixel={tela.pixel} aoPerderContexto={aoPerderContexto} aoFicarPronta={aoFicarPronta} />
+            {/* cena que nem consegue nascer conta como mais uma perda: tenta de novo ou cai para a leve */}
+            <GuardaDaCena key={vida3d} aoFalhar={aoPerderContexto}>
+              <Cena estado={estado} rotulos={rotulos} pixel={tela.pixel} aoPerderContexto={aoPerderContexto} aoFicarPronta={aoFicarPronta} />
+            </GuardaDaCena>
           </div>
           {/* varredura na grade dos pixels do 3D */}
           <div
