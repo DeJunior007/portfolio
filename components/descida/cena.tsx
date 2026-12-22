@@ -394,13 +394,20 @@ export default function Cena({
   estado,
   rotulos,
   pixel,
+  aoPerderContexto,
 }: {
   estado: RefEstado;
   rotulos: RefRotulos;
   pixel: number;
+  aoPerderContexto: () => void;
 }) {
   return (
     <Canvas
+      // O navegador pode derrubar o contexto de vídeo (aba parada, GPU ocupada). Sozinha a cena
+      // não volta: avisa a página, que monta um canvas novo.
+      onCreated={({ gl }) => {
+        gl.domElement.addEventListener("webglcontextlost", aoPerderContexto, { once: true });
+      }}
       flat
       dpr={1 / pixel}
       camera={{ fov: 45, near: 0.1, far: 120, position: POSE.capa.cam }}

@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { CSSProperties, RefObject, useEffect, useRef, useState } from "react";
+import { CSSProperties, RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Github, Linkedin, Mail, MessageCircle } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
@@ -18,7 +18,7 @@ import {
 import folha from "./condessa-folha.json";
 import { Camadas } from "./camadas";
 import { estadoInicial, ORBITAS, ROTULOS } from "./mapa";
-import { DURACAO, dispararTroca, MARCO } from "./transicao";
+import { DURACAO, dispararTroca, instante, MARCO } from "./transicao";
 
 const Cena = dynamic(() => import("./cena"), { ssr: false });
 
@@ -248,6 +248,32 @@ export function Descida() {
   const atoNoMomento = useRef(0);
   // null = servidor e primeira pintura: todo o conteúdo em HTML, sem 3D.
   const [modo, setModo] = useState<"3d" | "leve" | null>(null);
+  // Cada vez que o navegador derruba o contexto de vídeo, a cena 3D é montada de novo.
+  const [vida3d, setVida3d] = useState(0);
+  const perdas = useRef<number[]>([]);
+  const semVideo = useRef(false);
+  const remontarAoVoltar = useRef(false);
+  const aoPerderContexto = useCallback(() => {
+    const agora = performance.now();
+    perdas.current = perdas.current.filter((t) => agora - t < 20000).concat(agora);
+    if (perdas.current.length > 3) {
+      // perdeu várias vezes seguidas: a máquina não está segurando o 3D, fica a versão leve
+      semVideo.current = true;
+      setModo("leve");
+      return;
+    }
+    if (document.hidden) remontarAoVoltar.current = true;
+    else window.setTimeout(() => setVida3d((v) => v + 1), 300);
+  }, []);
+  useEffect(() => {
+    const aoVoltar = () => {
+      if (document.hidden || !remontarAoVoltar.current) return;
+      remontarAoVoltar.current = false;
+      setVida3d((v) => v + 1);
+    };
+    document.addEventListener("visibilitychange", aoVoltar);
+    return () => document.removeEventListener("visibilitychange", aoVoltar);
+  }, []);
   const [tela, setTela] = useState({ pixel: 3, escala: 1 });
 
   estado.current.selecao = indices.map((n, i) => PARADAS_DO_ATO[i][n].id);
@@ -258,7 +284,7 @@ export function Descida() {
     const decidir = () => {
       const reduzido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const estreito = window.innerWidth < 900;
-      setModo(reduzido || estreito || !temWebGL() ? "leve" : "3d");
+      setModo(reduzido || estreito || semVideo.current || !temWebGL() ? "leve" : "3d");
       setTela({ pixel: window.innerWidth > 1700 ? 4 : 3, escala: window.innerHeight >= 1150 ? 2 : 1 });
     };
     decidir();
@@ -344,6 +370,18 @@ export function Descida() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [atoAtual]);
 
+  // A trava nunca pode ficar presa: se a troca não começar, ou os temporizadores dela se perderem,
+  // ela se solta sozinha depois do tempo de uma troca.
+  const travar = useCallback(() => {
+    travado.current = true;
+    window.setTimeout(() => {
+      if (!travado.current || instante(estado.current, performance.now()).ativa) return;
+      travado.current = false;
+      setLivre(true);
+      setChegou(true);
+    }, DURACAO + 700);
+  }, []);
+
   // No modo 3D cada gesto de scroll para num ato (uma tela por ato).
   useEffect(() => {
     if (modo !== "3d") return;
@@ -357,7 +395,7 @@ export function Descida() {
       if (travado.current) return;
       const alvo = Math.min(ATOS.length - 1, Math.max(0, atoNoMomento.current + dir));
       if (alvo === atoNoMomento.current) return;
-      travado.current = true;
+      travar();
       const secao = document.querySelector<HTMLElement>(`[data-ato="${alvo}"]`);
       if (secao) window.scrollTo({ top: secao.offsetTop, behavior: "instant" as ScrollBehavior });
     };
@@ -399,7 +437,7 @@ export function Descida() {
       window.removeEventListener("touchstart", aoTocar);
       window.removeEventListener("touchmove", aoArrastar);
     };
-  }, [modo]);
+  }, [modo, travar]);
 
   // Dentro do ato, os itens passam sozinhos até alguém clicar ou parar o mouse no cartão.
   const indiceAtual = indices[atoAtual];
@@ -423,7 +461,7 @@ export function Descida() {
       return;
     }
     if (travado.current || i === atoAtual) return;
-    travado.current = true;
+    travar();
     window.scrollTo({ top: secao.offsetTop, behavior: "instant" as ScrollBehavior });
   };
   const escolher = (i: number, n: number) => {
@@ -447,7 +485,7 @@ export function Descida() {
         <>
           <Camadas estado={estado} pixel={tela.pixel} condessa={condessa} idioma={idiomaAtual} />
           <div className="fixed inset-0 z-[3]" aria-hidden>
-            <Cena estado={estado} rotulos={rotulos} pixel={tela.pixel} />
+            <Cena key={vida3d} estado={estado} rotulos={rotulos} pixel={tela.pixel} aoPerderContexto={aoPerderContexto} />
           </div>
           {/* varredura na grade dos pixels do 3D */}
           <div
