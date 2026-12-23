@@ -1,124 +1,82 @@
-# Deilton Pedro Junior - Portfolio
+# Portfólio de Deilton Pedro Junior
 
-![Portfolio Preview](https://i.ibb.co/WNy5kdDN/image.png)
+Meu portfólio como uma descida: você rola a página e atravessa sete atos em 3D e pixel art, guiado pela Condessa, a personagem do meu assistente pessoal.
 
-## 📋 Overview
+**No ar:** https://deilton.portfolio.dekasis.com.br
 
-This is the professional portfolio website for Deilton Pedro Junior, a Full Stack Developer. The site showcases skills, projects, and professional experience in a modern, responsive design with multilanguage support and dark mode.
+![Abertura do site: cidade em pixel art à noite, o nome Deilton Pedro Junior e a Condessa convidando a descer](.github/readme/abertura.webp)
 
-## ✨ Features
+> **In English:** my portfolio as a scroll-driven descent through seven acts in 3D and pixel art. Built with Next.js, TypeScript and React Three Fiber. The site is available in English through the `EN` button in the header.
 
-- **Responsive Design**: Fully responsive layout that works on all devices
-- **Dark Mode**: Built-in dark mode with system preference detection
-- **Multilanguage Support**: Available in Portuguese (Brazil) and English (US)
-- **Modern UI**: Clean, professional interface with animations
-- **SEO Optimized**: Meta tags and semantic HTML for better search engine visibility
-- **Performance Focused**: Optimized for fast loading and smooth interactions
+## O que tem na descida
 
-## 🛠️ Technologies
+| Ato | O que mostra |
+|---|---|
+| 0. Abertura | A Condessa se apresenta |
+| 1. Quem | Formação, certificação AWS e idiomas |
+| 2. Clientes em produção | Ouri Joias, MultiVideos e Wedding Platform |
+| 3. Produtos próprios | Magi, Shapei, Assist-Learn, Tensura SMP, Ledger Distribuído e ReelForge |
+| 4. A máquina | Os serviços, o agente e as VPS por baixo de tudo |
+| 5. Trajetória | Onde trabalhei, de 2022 até aqui |
+| 6. Contato | Como falar comigo |
 
-- **Next.js 15**: React framework for production
-- **TypeScript**: Type-safe JavaScript
-- **Tailwind CSS**: Utility-first CSS framework
-- **Framer Motion**: Animation library
-- **Shadcn UI**: High-quality UI components
-- **Lucide React**: Beautiful, consistent icons
+Os projetos dos atos 2 e 3 aparecem com vídeo da tela real. Os sistemas de clientes foram gravados com dados de demonstração.
 
-## 🚀 Getting Started
+![Ato 3, produtos próprios: a tela do Magi dentro de um monitor em pixel art, ao lado do cartão do projeto](.github/readme/produtos.webp)
 
-### Prerequisites
+## Como funciona
 
-- Node.js 18.x or later
-- npm or yarn
+- **Um gesto, um ato.** O scroll só dispara a troca. A sequência tem tempo próprio, e giros seguidos da roda, do teclado ou do toque não pulam atos.
+- **3D e navegador na mesma grade de pixels.** A cena em React Three Fiber, os cenários em camadas, as partículas e a cortina de transição seguem um relógio só ([`transicao.ts`](components/descida/transicao.ts)).
+- **Versão leve.** Telas com menos de 900 px, "reduzir movimento" ligado ou navegador sem WebGL recebem o mesmo conteúdo sem 3D.
+- **O site não cai com a placa de vídeo.** Se o navegador perde o contexto WebGL, a cena se remonta sozinha. Se perde várias vezes seguidas, a página passa para a versão leve.
+- **Carregamento sem montagem à vista.** A tela inicial já vem no HTML e só sai quando a fonte, o sprite e a cena estão prontos.
+- **Arte com limite de peso.** `yarn peso` confere tamanho e formato de modelos, vídeos e imagens.
 
-### Installation
+## Tecnologias
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/deiltonjunior/portfolio.git
-   cd portfolio
-   ```
+- **Base:** Next.js 13 (App Router, exportação estática), React 18 e TypeScript
+- **3D:** Three.js e React Three Fiber
+- **Interface:** Tailwind CSS, Radix UI (shadcn/ui) e Framer Motion
+- **Testes:** Vitest, Testing Library e Playwright
+- **CI:** GitHub Actions com lint, tipos, testes e build
 
-2. Install dependencies:
-   ```bash
-   npm install
-   # or
-   yarn install
-   ```
+## Rodar localmente
 
-3. Run the development server:
-   ```bash
-   npm run dev
-   # or
-   yarn dev
-   ```
-
-4. Open [http://localhost:3000](http://localhost:3000) in your browser to see the result.
-
-## 📁 Project Structure
-
-```
-├── app/                  # Next.js app directory
-│   ├── globals.css       # Global styles
-│   ├── layout.tsx        # Root layout component
-│   └── page.tsx          # Home page component
-├── components/           # React components
-│   ├── ui/               # UI components (shadcn/ui)
-│   ├── about.tsx         # About section
-│   ├── contact.tsx       # Contact section
-│   ├── footer.tsx        # Footer component
-│   ├── header.tsx        # Header/navigation component
-│   ├── hero.tsx          # Hero section
-│   ├── projects.tsx      # Projects section
-│   └── skills.tsx        # Skills section
-├── lib/                  # Utility functions
-├── hooks/                # Custom React hooks
-├── public/               # Static assets
-└── ...config files       # Configuration files
-```
-
-## 🌐 Deployment
-
-This project is configured for static exports and can be deployed to any static hosting service:
+Precisa de Node.js 22.12 ou mais novo e Yarn 1.
 
 ```bash
-npm run build
-# or
-yarn build
+git clone https://github.com/DeJunior007/portfolio.git
+cd portfolio
+yarn install
+yarn dev
 ```
 
-The static files will be generated in the `out` directory.
+Abra http://localhost:3000.
 
-## 🔄 Multilanguage Support
+| Comando | Para quê |
+|---|---|
+| `yarn build` | Gera o site estático em `out/` |
+| `yarn lint` e `yarn typecheck` | Lint e checagem de tipos |
+| `yarn test` | Testes de unidade e de componente |
+| `yarn e2e` | Testes no navegador (antes, `yarn playwright install chromium`) |
+| `yarn peso` | Confere o peso da arte |
 
-The portfolio supports multiple languages through a custom language provider. Currently supported languages:
+## Onde fica cada coisa
 
-- Portuguese (Brazil) - Default
-- English (US)
+```
+app/                  página e metadados
+components/descida/   a experiência: cena 3D, camadas, transição, Condessa e versão leve
+components/ui/        componentes de base (shadcn/ui)
+content/descida.ts    textos dos atos e dos projetos, em português e inglês
+design-system/        catálogo dos componentes e histórico de mudanças
+e2e/                  testes no navegador
+public/descida/       sprite, modelos 3D, vídeos e prints
+scripts/              conferência do peso da arte
+```
 
-To add more languages, extend the translations object in `components/language-provider.tsx`.
+Para mudar a história, edite `content/descida.ts`. Os rótulos da interface ficam nos componentes.
 
-## 🎨 Customization
+## Contato
 
-### Theme
-
-The theme colors can be customized in `app/globals.css` by modifying the CSS variables in the `:root` selector.
-
-### Content
-
-Update the content in the respective component files:
-
-- Personal information: `components/hero.tsx` and `components/about.tsx`
-- Skills: `components/skills.tsx`
-- Projects: `components/projects.tsx`
-- Contact information: `components/contact.tsx`
-
-## 📄 License
-
-This project is licensed under the MIT License - see the LICENSE file for details.
-
-## 📞 Contact
-
-Deilton Pedro Junior - [deiltonp74@gmail.com.com](mailto:deiltonp74@gmail.com.com)
-
-Project Link: [https://github.com/DeJunior007/portfolio](https://github.com/DeJunior007/portfolio)
+[LinkedIn](https://www.linkedin.com/in/deilton-pedro/) · [GitHub](https://github.com/DeJunior007) · [deiltonp74@gmail.com](mailto:deiltonp74@gmail.com)
